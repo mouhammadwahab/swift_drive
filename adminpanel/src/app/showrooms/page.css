@@ -1,0 +1,134 @@
+.showrooms-page {
+  padding: 0 0 32px;
+}
+
+.showrooms-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 20px;
+}
+
+.showrooms-toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #555;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.showrooms-toolbar input,
+.showrooms-toolbar select {
+  min-width: 200px;
+  padding: 8px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.showrooms-table-wrap {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  overflow-x: auto;
+}
+
+.showrooms-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.showrooms-table th,
+.showrooms-table td {
+  padding: 12px 14px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+
+.showrooms-table th {
+  background: #f8f9fa;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #666;
+}
+
+.showrooms-table tr:hover td {
+  background: #fafafa;
+}
+
+.badge-verification {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.badge-verification.verified {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.badge-verification.pending,
+.badge-verification.under_review {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.badge-verification.rejected {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.btn-delete-showroom {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: #c62828;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.btn-delete-showroom:hover:not(:disabled) {
+  background: #b71c1c;
+}
+
+.btn-delete-showroom:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pagination-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.pagination-row button {
+  padding: 8px 16px;
+  border: 1px solid #ccc;
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pagination-row button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.empty-state {
+  padding: 40px;
+  text-align: center;
+  color: #888;
+}

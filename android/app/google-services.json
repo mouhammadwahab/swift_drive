@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "320932095470",
+    "project_id": "swift-drive-6056f",
+    "storage_bucket": "swift-drive-6056f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:320932095470:android:567ddcda7ba26aa8169aff",
+        "android_client_info": {
+          "package_name": "com.example.swift_drive"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "320932095470-g6end15oakcmg1grvb9enrlm58jhs8sm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.swift_drive",
+            "certificate_hash": "bd648da53e22b8204bba49f131328c8c618b2420"
+          }
+        },
+        {
+          "client_id": "320932095470-0socrbsgs2q738m7j82g8vn8lfnaep6b.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBsUnqUwbGi2JGPBu544GLb_k4NpDU5PJc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "320932095470-0socrbsgs2q738m7j82g8vn8lfnaep6b.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "320932095470-0vgun1ufm34fum3tn3c87c0ldq1vboh4.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.swiftDrive"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

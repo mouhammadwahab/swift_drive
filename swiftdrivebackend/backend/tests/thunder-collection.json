@@ -1,0 +1,219 @@
+{
+  "client": "Thunder Client",
+  "collectionName": "SwiftDrive API",
+  "dateExported": "2025-12-11",
+  "version": "1.2",
+  "folders": [],
+  "requests": [
+    {
+      "_id": "1",
+      "colId": "swiftdrive",
+      "name": "Health Check",
+      "url": "{{baseUrl}}/health",
+      "method": "GET",
+      "sortNum": 10000,
+      "created": "2025-12-11T00:00:00.000Z",
+      "modified": "2025-12-11T00:00:00.000Z",
+      "headers": [],
+      "tests": []
+    },
+    {
+      "_id": "2",
+      "colId": "swiftdrive",
+      "name": "API Info",
+      "url": "{{baseUrl}}/",
+      "method": "GET",
+      "sortNum": 20000,
+      "created": "2025-12-11T00:00:00.000Z",
+      "modified": "2025-12-11T00:00:00.000Z",
+      "headers": [],
+      "tests": []
+    },
+    {
+      "_id": "3",
+      "colId": "swiftdrive",
+      "name": "Provider Signup",
+      "url": "{{baseUrl}}/api/service-providers/signup",
+      "method": "POST",
+      "sortNum": 30000,
+      "created": "2025-12-11T00:00:00.000Z",
+      "modified": "2025-12-11T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"businessName\": \"Premium Car Rentals\",\n  \"email\": \"provider@test.com\",\n  \"password\": \"Test123!@#\",\n  \"phone\": \"+1234567890\",\n  \"address\": {\n    \"street\": \"123 Main St\",\n    \"city\": \"New York\",\n    \"state\": \"NY\",\n    \"zipCode\": \"10001\",\n    \"country\": \"USA\"\n  },\n  \"businessRegistrationNumber\": \"BR123456\",\n  \"taxId\": \"TAX789012\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "set-env-var",
+          "custom": "json.data.token",
+          "action": "setto",
+          "value": "{{token}}"
+        }
+      ]
+    },
+    {
+      "_id": "4",
+      "colId": "swiftdrive",
+      "name": "Provider Login",
+      "url": "{{baseUrl}}/api/service-providers/login",
+      "method": "POST",
+      "sortNum": 40000,
+      "created": "2025-12-11T00:00:00.000Z",
+      "modified": "2025-12-11T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"email\": \"provider@test.com\",\n  \"password\": \"Test123!@#\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "set-env-var",
+          "custom": "json.data.token",
+          "action": "setto",
+          "value": "{{token}}"
+        }
+      ]
+    },
+    {
+      "_id": "5",
+      "colId": "swiftdrive",
+      "name": "Get Profile",
+      "url": "{{baseUrl}}/api/service-providers/profile",
+      "method": "GET",
+      "sortNum": 50000,
+      "created": "2025-12-11T00:00:00.000Z",
+      "modified": "2025-12-11T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{token}}"
+        }
+      ],
+      "tests": []
+    },
+    {
+      "_id": "6",
+      "colId": "swiftdrive",
+      "name": "Add Vehicle",
+      "url": "{{baseUrl}}/api/service-providers/vehicles",
+      "method": "POST",
+      "sortNum": 60000,
+      "created": "2025-12-11T00:00:00.000Z",
+      "modified": "2025-12-11T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{token}}"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Camry\",\n  \"year\": 2023,\n  \"category\": \"sedan\",\n  \"registrationNumber\": \"ABC-1234\",\n  \"vin\": \"1HGBH41JXMN109186\",\n  \"color\": \"Silver\",\n  \"fuelType\": \"petrol\",\n  \"transmission\": \"automatic\",\n  \"seats\": 5,\n  \"mileage\": 15000,\n  \"pricePerDay\": 50,\n  \"pricePerWeek\": 300,\n  \"pricePerMonth\": 1000,\n  \"securityDeposit\": 500,\n  \"features\": [\"GPS\", \"Bluetooth\", \"Backup Camera\"],\n  \"description\": \"Well-maintained 2023 Toyota Camry\",\n  \"location\": {\n    \"address\": \"123 Main St\",\n    \"city\": \"New York\",\n    \"state\": \"NY\",\n    \"zipCode\": \"10001\",\n    \"coordinates\": [-74.006, 40.7128]\n  },\n  \"insurance\": {\n    \"provider\": \"State Farm\",\n    \"policyNumber\": \"POL123456\",\n    \"expiryDate\": \"2026-12-31\"\n  }\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "set-env-var",
+          "custom": "json.data.id",
+          "action": "setto",
+          "value": "{{vehicleId}}"
+        }
+      ]
+    },
+    {
+      "_id": "7",
+      "colId": "swiftdrive",
+      "name": "Get All Vehicles",
+      "url": "{{baseUrl}}/api/service-providers/vehicles",
+      "method": "GET",
+      "sortNum": 70000,
+      "created": "2025-12-11T00:00:00.000Z",
+      "modified": "2025-12-11T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{token}}"
+        }
+      ],
+      "tests": []
+    },
+    {
+      "_id": "8",
+      "colId": "swiftdrive",
+      "name": "Get Vehicle by ID",
+      "url": "{{baseUrl}}/api/service-providers/vehicles/{{vehicleId}}",
+      "method": "GET",
+      "sortNum": 80000,
+      "created": "2025-12-11T00:00:00.000Z",
+      "modified": "2025-12-11T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{token}}"
+        }
+      ],
+      "tests": []
+    },
+    {
+      "_id": "9",
+      "colId": "swiftdrive",
+      "name": "Check Availability",
+      "url": "{{baseUrl}}/api/bookings/check-availability",
+      "method": "POST",
+      "sortNum": 90000,
+      "created": "2025-12-11T00:00:00.000Z",
+      "modified": "2025-12-11T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"pickupDate\": \"2025-12-20T10:00:00.000Z\",\n  \"returnDate\": \"2025-12-25T10:00:00.000Z\"\n}",
+        "form": []
+      },
+      "tests": []
+    },
+    {
+      "_id": "10",
+      "colId": "swiftdrive",
+      "name": "Get Provider Bookings",
+      "url": "{{baseUrl}}/api/service-providers/bookings",
+      "method": "GET",
+      "sortNum": 100000,
+      "created": "2025-12-11T00:00:00.000Z",
+      "modified": "2025-12-11T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{token}}"
+        }
+      ],
+      "tests": []
+    }
+  ],
+  "settings": {
+    "options": {
+      "baseUrl": "http://localhost:6000"
+    }
+  }
+}

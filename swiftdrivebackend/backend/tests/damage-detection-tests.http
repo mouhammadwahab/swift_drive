@@ -1,0 +1,167 @@
+### ======================================================
+### DAMAGE DETECTION - IMAGE COMPARISON TESTING GUIDE
+### ======================================================
+### Prerequisites:
+### - Backend: PORT=6000 (or your API port)
+### - ai-fyp: run FastAPI/Flask (default http://127.0.0.1:5001). Set AI_SERVICE_URL in backend .env if different.
+### - Node proxies inference to ai-fyp POST /analyze (legacy /detect fallback on 404).
+
+### -----------------------------------------------------
+### 1. HEALTH CHECK - Test if AI service is running
+### -----------------------------------------------------
+
+GET http://localhost:6000/api/damage/health
+Content-Type: application/json
+
+###
+
+### -----------------------------------------------------
+### 2. TEST SINGLE IMAGE DETECTION
+###    Upload one image to see what AI detects
+### -----------------------------------------------------
+
+POST http://localhost:6000/api/damage/detect
+Authorization: Bearer {{your_token}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="image"; filename="car_image.jpg"
+Content-Type: image/jpeg
+
+< ./test-images/sample-car.jpg
+--boundary--
+
+###
+
+### -----------------------------------------------------
+### 3. TEST DETECTION FROM URL (Cloudinary)
+### -----------------------------------------------------
+
+POST http://localhost:6000/api/damage/detect-url
+Authorization: Bearer {{your_token}}
+Content-Type: application/json
+
+{
+    "imageUrl": "https://res.cloudinary.com/your-cloud/image/upload/v123/car.jpg"
+}
+
+###
+
+### -----------------------------------------------------
+### 4. PRE-RENTAL INSPECTION
+###    Upload images BEFORE customer picks up the car
+###    Replace :bookingId with actual booking ID
+### -----------------------------------------------------
+
+POST http://localhost:6000/api/damage/pre-rental/{{bookingId}}
+Authorization: Bearer {{owner_or_provider_token}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="images"; filename="pre_front.jpg"
+Content-Type: image/jpeg
+
+< ./test-images/pre-rental-front.jpg
+--boundary
+Content-Disposition: form-data; name="images"; filename="pre_back.jpg"
+Content-Type: image/jpeg
+
+< ./test-images/pre-rental-back.jpg
+--boundary
+Content-Disposition: form-data; name="notes"
+
+Pre-rental inspection. Car in good condition. Minor scratch on left door from before.
+--boundary
+Content-Disposition: form-data; name="fuelLevel"
+
+85
+--boundary
+Content-Disposition: form-data; name="mileage"
+
+45230
+--boundary--
+
+###
+
+### -----------------------------------------------------
+### 5. POST-RENTAL INSPECTION
+###    Upload images AFTER customer returns the car
+###    This triggers the COMPARISON with pre-rental
+### -----------------------------------------------------
+
+POST http://localhost:6000/api/damage/post-rental/{{bookingId}}
+Authorization: Bearer {{owner_or_provider_token}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="images"; filename="post_front.jpg"
+Content-Type: image/jpeg
+
+< ./test-images/post-rental-front.jpg
+--boundary
+Content-Disposition: form-data; name="images"; filename="post_back.jpg"
+Content-Type: image/jpeg
+
+< ./test-images/post-rental-back.jpg
+--boundary
+Content-Disposition: form-data; name="notes"
+
+Post-rental inspection. New dent found on rear bumper.
+--boundary
+Content-Disposition: form-data; name="fuelLevel"
+
+60
+--boundary
+Content-Disposition: form-data; name="mileage"
+
+45580
+--boundary--
+
+###
+
+### -----------------------------------------------------
+### 6. GET DAMAGE COMPARISON REPORT
+###    View the full comparison results
+### -----------------------------------------------------
+
+GET http://localhost:6000/api/damage/comparison/{{bookingId}}
+Authorization: Bearer {{your_token}}
+Content-Type: application/json
+
+###
+
+### -----------------------------------------------------
+### 7. PROXY AI COMPARE (ai-fyp POST /compare)
+###    Admin or service_provider JWT required
+### -----------------------------------------------------
+
+POST http://localhost:6000/api/damage/ai/compare
+Authorization: Bearer {{owner_or_provider_token}}
+Content-Type: application/json
+
+{
+  "before_detections": [
+    { "class": "dent", "confidence": 0.9, "bbox": [10, 10, 100, 100] }
+  ],
+  "after_detections": [
+    { "class": "dent", "confidence": 0.85, "bbox": [12, 12, 98, 98] },
+    { "class": "scratch", "confidence": 0.8, "bbox": [200, 200, 250, 220] }
+  ]
+}
+
+###
+
+### -----------------------------------------------------
+### 8. ANNOTATED INSPECTION IMAGES (ai-fyp overlay in app + web)
+###    After pre/post inspection uploads, GET comparison should include:
+###    - data.preInspectionImages / data.postInspectionImages: [{ url, annotatedUrl? }]
+###    - data.preRentalInspection.images / postRental: same shape on booking
+###    In Mongo (Booking): inspection.preRental.images[].annotatedUrl when AI returns annotated_image.
+###    Manual: open annotatedUrl in browser; Flutter report shows AI overlay toggle.
+### -----------------------------------------------------
+
+GET http://localhost:6000/api/damage/comparison/{{bookingId}}
+Authorization: Bearer {{your_token}}
+Content-Type: application/json
+
+###

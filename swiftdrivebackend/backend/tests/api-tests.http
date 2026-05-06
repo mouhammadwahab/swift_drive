@@ -1,0 +1,882 @@
+### SwiftDrive API Testing with REST Client
+### Install REST Client extension: humao.rest-client
+### Use Ctrl+Alt+R (Windows) or Cmd+Alt+R (Mac) to send requests
+
+@baseUrl = http://localhost:6000
+@token = {{login.response.body.data.token}}
+@adminToken = {{adminLogin.response.body.data.token}}
+@serviceProviderId = 693af64ec7229432fd5296ba
+@userToken = {{userProfile.response.body.data.token}}
+@conversationId = 
+@bookingId = 
+@vehicleId = 
+@vehicleId = 
+
+### ====================
+### GENERAL ENDPOINTS
+### ====================
+
+### 1. Health Check
+GET {{baseUrl}}/health
+
+### 2. API Info
+GET {{baseUrl}}/
+
+### ====================
+### SERVICE PROVIDER AUTHENTICATION
+### ====================
+
+### 3. Service Provider Signup
+# @name signup
+POST {{baseUrl}}/api/service-providers/signup
+Content-Type: application/json
+
+{
+  "companyName": "Premium Car Rentals",
+  "businessType": "rental_agency",
+  "ownerName": {
+    "firstName": "John",
+    "lastName": "Doe"
+  },
+  "email": "newprovider@test.com",
+  "password": "Test123!@#",
+  "phone": {
+    "primary": "1234567890",
+    "secondary": "9876543210"
+  },
+  "businessAddress": {
+    "street": "123 Main St",
+    "city": "New York",
+    "state": "NY",
+    "zipCode": "10001",
+    "country": "USA",
+    "coordinates": {
+      "latitude": 40.7128,
+      "longitude": -74.0060
+    }
+  },
+  "registration": {
+    "businessLicenseNumber": "BR123456789",
+    "taxId": "TAX789012345"
+  }
+}
+
+### 4. Service Provider Login
+# @name login
+POST {{baseUrl}}/api/service-providers/login
+Content-Type: application/json
+
+{
+  "email": "provider@test.com",
+  "password": "Test123!@#"
+}
+
+### 5. Get Profile
+GET {{baseUrl}}/api/service-providers/profile
+Authorization: Bearer {{token}}
+
+### 6. Update Profile
+PUT {{baseUrl}}/api/service-providers/profile
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "companyName": "Updated Premium Car Rentals",
+  "phone": {
+    "primary": "1234567891",
+    "secondary": "9876543210"
+  },
+  "businessHours": [
+    {
+      "day": "monday",
+      "isOpen": true,
+      "openTime": "09:00",
+      "closeTime": "18:00",
+      "is24Hours": false
+    },
+    {
+      "day": "tuesday",
+      "isOpen": true,
+      "openTime": "09:00",
+      "closeTime": "18:00",
+      "is24Hours": false
+    },
+    {
+      "day": "wednesday",
+      "isOpen": true,
+      "openTime": "09:00",
+      "closeTime": "18:00",
+      "is24Hours": false
+    },
+    {
+      "day": "thursday",
+      "isOpen": true,
+      "openTime": "09:00",
+      "closeTime": "18:00",
+      "is24Hours": false
+    },
+    {
+      "day": "friday",
+      "isOpen": true,
+      "openTime": "09:00",
+      "closeTime": "18:00",
+      "is24Hours": false
+    },
+    {
+      "day": "saturday",
+      "isOpen": true,
+      "openTime": "10:00",
+      "closeTime": "16:00",
+      "is24Hours": false
+    }
+  ]
+}
+
+### 7. Change Password
+PUT {{baseUrl}}/api/service-providers/change-password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "currentPassword": "Test123!@#",
+  "newPassword": "NewTest123!@#"
+}
+
+### 8. Update Bank Details
+PUT {{baseUrl}}/api/service-providers/bank-details
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "accountHolderName": "Premium Car Rentals Inc",
+  "accountNumber": "1234567890",
+  "bankName": "Chase Bank",
+  "routingNumber": "021000021",
+  "accountType": "business"
+}
+
+### 9. Get Dashboard
+GET {{baseUrl}}/api/service-providers/dashboard
+Authorization: Bearer {{token}}
+
+### 10. Logout
+POST {{baseUrl}}/api/service-providers/logout
+Authorization: Bearer {{token}}
+
+### ====================
+### VEHICLE MANAGEMENT
+### ====================
+
+### 11. Add Vehicle (with Images - multipart/form-data)
+# @name addVehicle
+# NOTE: This example shows multipart/form-data format
+# You'll need to attach actual image files when testing
+POST {{baseUrl}}/api/service-providers/vehicles
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW
+
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="make"
+
+Toyota
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="model"
+
+Camry
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="year"
+
+2023
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="category"
+
+sedan
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="color"
+
+Silver
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="registrationNumber"
+
+ABC-1234
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="vinNumber"
+
+1HGBH41JXMN109186
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="specifications[transmission]"
+
+automatic
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="specifications[fuelType]"
+
+petrol
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="specifications[seatingCapacity]"
+
+5
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="specifications[mileage]"
+
+15
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="specifications[engineCapacity]"
+
+2.5L
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="specifications[horsepower]"
+
+203
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="specifications[doors]"
+
+4
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="features[]"
+
+ac
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="features[]"
+
+gps
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="features[]"
+
+bluetooth
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="pricing[perDay]"
+
+50
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="pricing[perWeek]"
+
+300
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="pricing[perMonth]"
+
+1000
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="pricing[currency]"
+
+USD
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="pricing[securityDeposit]"
+
+500
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="location[address]"
+
+123 Main St
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="location[city]"
+
+New York
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="location[state]"
+
+NY
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="location[country]"
+
+USA
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="location[zipCode]"
+
+10001
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="condition[overall]"
+
+excellent
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="condition[currentMileage]"
+
+15000
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="insurance[provider]"
+
+State Farm
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="insurance[policyNumber]"
+
+POL123456
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="insurance[expiryDate]"
+
+2026-12-31
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="images"; filename="car-front.jpg"
+Content-Type: image/jpeg
+
+< ./test-images/car-front.jpg
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="images"; filename="car-side.jpg"
+Content-Type: image/jpeg
+
+< ./test-images/car-side.jpg
+------WebKitFormBoundary7MA4YWxkTrZu0gW--
+
+### 11b. Add Vehicle (JSON Only - No Images)
+POST {{baseUrl}}/api/service-providers/vehicles
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "make": "Honda",
+  "model": "Accord",
+  "year": 2024,
+  "category": "sedan",
+  "color": "Black",
+  "registrationNumber": "XYZ-5678",
+  "vinNumber": "2HGBH41JXMN109187",
+  "specifications": {
+    "transmission": "automatic",
+    "fuelType": "petrol",
+    "seatingCapacity": 5,
+    "mileage": 16,
+    "engineCapacity": "2.0L",
+    "horsepower": 192,
+    "doors": 4
+  },
+  "features": ["ac", "gps", "bluetooth", "usb", "backup_camera"],
+  "pricing": {
+    "perDay": 45,
+    "perWeek": 280,
+    "perMonth": 950,
+    "currency": "USD",
+    "securityDeposit": 450
+  },
+  "location": {
+    "address": "456 Oak Ave",
+    "city": "Los Angeles",
+    "state": "CA",
+    "country": "USA",
+    "zipCode": "90001"
+  },
+  "condition": {
+    "overall": "excellent",
+    "currentMileage": 12000
+  },
+  "insurance": {
+    "provider": "Geico",
+    "policyNumber": "POL789012",
+    "expiryDate": "2026-11-30",
+    "coverageType": "Comprehensive"
+  }
+}
+
+### 12. Get All Vehicles (No Filters)
+GET {{baseUrl}}/api/service-providers/vehicles
+Authorization: Bearer {{token}}
+
+### 13. Get Vehicles with Pagination
+GET {{baseUrl}}/api/service-providers/vehicles?page=1&limit=10
+Authorization: Bearer {{token}}
+
+### 14. Get Available Vehicles
+GET {{baseUrl}}/api/service-providers/vehicles?status=available
+Authorization: Bearer {{token}}
+
+### 15. Search Vehicles
+GET {{baseUrl}}/api/service-providers/vehicles?search=Toyota&category=sedan
+Authorization: Bearer {{token}}
+
+### 16. Get Vehicles with Sorting
+GET {{baseUrl}}/api/service-providers/vehicles?sortBy=pricePerDay&sortOrder=asc
+Authorization: Bearer {{token}}
+
+### 17. Get Vehicles with Price Filter
+GET {{baseUrl}}/api/service-providers/vehicles?minPrice=30&maxPrice=100
+Authorization: Bearer {{token}}
+
+### 18. Get Vehicle by ID
+# Replace {vehicleId} with actual ID from addVehicle response
+GET {{baseUrl}}/api/service-providers/vehicles/{vehicleId}
+Authorization: Bearer {{token}}
+
+### 19. Update Vehicle
+PUT {{baseUrl}}/api/service-providers/vehicles/{vehicleId}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "pricePerDay": 55,
+  "pricePerWeek": 330,
+  "description": "Updated: Premium 2023 Toyota Camry with enhanced features",
+  "features": ["GPS", "Bluetooth", "Backup Camera", "Cruise Control", "Sunroof"]
+}
+
+### 20. Update Vehicle Availability
+PATCH {{baseUrl}}/api/service-providers/vehicles/{vehicleId}/availability
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "available"
+}
+
+### 21. Update Vehicle Pricing
+PATCH {{baseUrl}}/api/service-providers/vehicles/{vehicleId}/pricing
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "pricePerDay": 60,
+  "pricePerWeek": 360,
+  "pricePerMonth": 1200,
+  "securityDeposit": 600
+}
+
+### 22. Get Vehicle Statistics
+GET {{baseUrl}}/api/service-providers/vehicles/{vehicleId}/statistics
+Authorization: Bearer {{token}}
+
+### 23. Get Fleet Summary
+GET {{baseUrl}}/api/service-providers/vehicles/summary
+Authorization: Bearer {{token}}
+
+### 24. Delete Vehicle
+DELETE {{baseUrl}}/api/service-providers/vehicles/{vehicleId}
+Authorization: Bearer {{token}}
+
+### ====================
+### CUSTOMER BOOKINGS (Requires Customer Account)
+### ====================
+
+### 25. Check Availability
+POST {{baseUrl}}/api/bookings/check-availability
+Content-Type: application/json
+
+{
+  "vehicleId": "{vehicleId}",
+  "pickupDate": "2025-12-20T10:00:00.000Z",
+  "returnDate": "2025-12-25T10:00:00.000Z"
+}
+
+### 26. Create Booking (Requires Customer Token)
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {customerToken}
+Content-Type: application/json
+
+{
+  "vehicleId": "{vehicleId}",
+  "pickupDate": "2025-12-20T10:00:00.000Z",
+  "returnDate": "2025-12-25T10:00:00.000Z",
+  "pickupLocation": {
+    "address": "123 Pickup St",
+    "city": "New York",
+    "coordinates": [-74.006, 40.7128]
+  },
+  "returnLocation": {
+    "address": "123 Pickup St",
+    "city": "New York",
+    "coordinates": [-74.006, 40.7128]
+  },
+  "paymentMethod": "credit_card"
+}
+
+### 27. Get Customer Bookings
+GET {{baseUrl}}/api/bookings
+Authorization: Bearer {customerToken}
+
+### 28. Get Customer Bookings with Filters
+GET {{baseUrl}}/api/bookings?status=confirmed&page=1&limit=10
+Authorization: Bearer {customerToken}
+
+### 29. Get Booking by ID
+GET {{baseUrl}}/api/bookings/{bookingId}
+Authorization: Bearer {customerToken}
+
+### 30. Get Booking Summary
+GET {{baseUrl}}/api/bookings/{bookingId}/summary
+Authorization: Bearer {customerToken}
+
+### 31. Cancel Booking
+PATCH {{baseUrl}}/api/bookings/{bookingId}/cancel
+Authorization: Bearer {customerToken}
+Content-Type: application/json
+
+{
+  "reason": "Change of plans"
+}
+
+### ====================
+### PROVIDER BOOKING MANAGEMENT
+### ====================
+
+### 32. Get Provider Bookings
+GET {{baseUrl}}/api/service-providers/bookings
+Authorization: Bearer {{token}}
+
+### 33. Get Provider Bookings with Filters
+GET {{baseUrl}}/api/service-providers/bookings?status=pending&page=1&limit=10
+Authorization: Bearer {{token}}
+
+### 34. Get Provider Bookings by Vehicle
+GET {{baseUrl}}/api/service-providers/bookings?vehicleId={vehicleId}
+Authorization: Bearer {{token}}
+
+### 35. Get Provider Bookings by Date Range
+GET {{baseUrl}}/api/service-providers/bookings?startDate=2025-12-01&endDate=2025-12-31
+Authorization: Bearer {{token}}
+
+### 36. Confirm Booking
+PATCH {{baseUrl}}/api/service-providers/bookings/{bookingId}/confirm
+Authorization: Bearer {{token}}
+
+### 37. Reject Booking
+PATCH {{baseUrl}}/api/service-providers/bookings/{bookingId}/reject
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reason": "Vehicle not available for requested dates"
+}
+
+### 38. Start Booking (Mark as Active)
+PATCH {{baseUrl}}/api/service-providers/bookings/{bookingId}/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "pickupInspection": {
+    "fuelLevel": 100,
+    "mileage": 15000,
+    "condition": "Excellent",
+    "images": [],
+    "notes": "No visible damages. Vehicle in perfect condition."
+  }
+}
+
+### 39. Complete Booking
+PATCH {{baseUrl}}/api/service-providers/bookings/{bookingId}/complete
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "returnInspection": {
+    "fuelLevel": 80,
+    "mileage": 15500,
+    "condition": "Good",
+    "images": [],
+    "damages": [],
+    "notes": "Vehicle returned in good condition."
+  }
+}
+
+### 40. Get Booking Statistics
+GET {{baseUrl}}/api/service-providers/bookings/statistics
+Authorization: Bearer {{token}}
+
+### 41. Get Booking Statistics with Date Range
+GET {{baseUrl}}/api/service-providers/bookings/statistics?startDate=2025-12-01&endDate=2025-12-31
+Authorization: Bearer {{token}}
+
+### ====================
+### RATE LIMITING TESTS
+### ====================
+
+### Test Auth Rate Limit (Run this 6+ times quickly)
+POST {{baseUrl}}/api/service-providers/login
+Content-Type: application/json
+
+{
+  "email": "wrong@test.com",
+  "password": "wrong"
+}
+
+### ====================
+### ERROR TESTING
+### ====================
+
+### Test 404 Not Found
+GET {{baseUrl}}/api/invalid-endpoint
+
+### Test Invalid ID Format
+GET {{baseUrl}}/api/service-providers/vehicles/invalid-id
+Authorization: Bearer {{token}}
+
+### Test Unauthorized Access
+GET {{baseUrl}}/api/service-providers/profile
+
+### Test Invalid Token
+GET {{baseUrl}}/api/service-providers/profile
+Authorization: Bearer invalid_token_here
+
+### ====================
+### ADMIN AUTHENTICATION
+### ====================
+
+### Admin Login
+# @name adminLogin
+POST {{baseUrl}}/api/admin/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@swiftdrive.com",
+  "password": "Admin123!@#"
+}
+
+### Get Admin Profile
+GET {{baseUrl}}/api/admin/auth/profile
+Authorization: Bearer {{adminToken}}
+
+### Admin Logout
+POST {{baseUrl}}/api/admin/auth/logout
+Authorization: Bearer {{adminToken}}
+
+### ====================
+### ADMIN - SERVICE PROVIDER MANAGEMENT
+### ====================
+
+### Get All Service Providers
+GET {{baseUrl}}/api/admin/service-providers
+Authorization: Bearer {{adminToken}}
+
+### Get Service Providers with Filters
+GET {{baseUrl}}/api/admin/service-providers?verificationStatus=pending&page=1&limit=10
+Authorization: Bearer {{adminToken}}
+
+### Get Pending Verifications
+GET {{baseUrl}}/api/admin/service-providers?verificationStatus=pending
+Authorization: Bearer {{adminToken}}
+
+### Get Verified Providers
+GET {{baseUrl}}/api/admin/service-providers?verificationStatus=verified
+Authorization: Bearer {{adminToken}}
+
+### Search Service Providers
+GET {{baseUrl}}/api/admin/service-providers?search=Premium
+Authorization: Bearer {{adminToken}}
+
+### Get Service Provider by ID
+GET {{baseUrl}}/api/admin/service-providers/{{serviceProviderId}}
+Authorization: Bearer {{adminToken}}
+
+### Verify Service Provider
+PUT {{baseUrl}}/api/admin/service-providers/{{serviceProviderId}}/verify
+Authorization: Bearer {{adminToken}}
+
+### Reject Service Provider
+PUT {{baseUrl}}/api/admin/service-providers/{{serviceProviderId}}/reject
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reason": "Incomplete business documentation. Please provide valid business license."
+}
+
+### Suspend Service Provider
+PUT {{baseUrl}}/api/admin/service-providers/{{serviceProviderId}}/suspend
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reason": "Multiple customer complaints and policy violations."
+}
+
+### Reactivate Service Provider
+PUT {{baseUrl}}/api/admin/service-providers/{{serviceProviderId}}/reactivate
+Authorization: Bearer {{adminToken}}
+
+### Get Verification Statistics
+GET {{baseUrl}}/api/admin/service-providers/statistics/verification
+Authorization: Bearer {{adminToken}}
+
+### ====================
+### USER AUTHENTICATION & PROFILE
+### ====================
+
+### Create User Profile (Firebase)
+# @name userProfile
+POST {{baseUrl}}/api/users/profile
+Content-Type: application/json
+
+{
+  "firebaseUid": "firebase_test_uid_001",
+  "email": "testuser@example.com",
+  "firstName": "John",
+  "lastName": "Doe",
+  "phone": "1234567890",
+  "dateOfBirth": "1995-01-15",
+  "address": {
+    "street": "123 Test Street",
+    "city": "Karachi",
+    "state": "Sindh",
+    "country": "Pakistan",
+    "zipCode": "75500"
+  }
+}
+
+### Get User Profile by Firebase UID
+GET {{baseUrl}}/api/users/profile/firebase/firebase_test_uid_001
+
+### Get Current User Profile
+GET {{baseUrl}}/api/users/me
+Authorization: Bearer {{userToken}}
+
+### Update User Profile
+PUT {{baseUrl}}/api/users/profile
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "firstName": "John",
+  "lastName": "Smith",
+  "phone": "9876543210",
+  "notifications": {
+    "email": true,
+    "sms": false,
+    "push": true
+  }
+}
+
+### Update Driver License
+PUT {{baseUrl}}/api/users/driver-license
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "number": "DL123456789",
+  "expiryDate": "2026-12-31",
+  "issuingCountry": "Pakistan"
+}
+
+### Get User Statistics
+GET {{baseUrl}}/api/users/statistics
+Authorization: Bearer {{userToken}}
+
+### ====================
+### USER BOOKINGS
+### ====================
+
+### Create Booking
+POST {{baseUrl}}/api/users/bookings
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "vehicleId": "{{vehicleId}}",
+  "startDate": "2024-12-20",
+  "endDate": "2024-12-25",
+  "pickup": {
+    "location": "Airport Terminal 1, Karachi",
+    "date": "2024-12-20",
+    "time": "10:00 AM"
+  },
+  "return": {
+    "location": "Airport Terminal 1, Karachi",
+    "date": "2024-12-25",
+    "time": "10:00 AM"
+  },
+  "paymentMethod": "card",
+  "notes": "Need child seat"
+}
+
+### Get All User Bookings
+GET {{baseUrl}}/api/users/bookings?status=active&page=1&limit=10
+Authorization: Bearer {{userToken}}
+
+### Get Single Booking
+GET {{baseUrl}}/api/users/bookings/{{bookingId}}
+Authorization: Bearer {{userToken}}
+
+### Cancel Booking
+PUT {{baseUrl}}/api/users/bookings/{{bookingId}}/cancel
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "cancellationReason": "Change of travel plans"
+}
+
+### Get Booking Statistics
+GET {{baseUrl}}/api/users/bookings/statistics
+Authorization: Bearer {{userToken}}
+
+### Update Payment Status (Testing)
+PUT {{baseUrl}}/api/users/bookings/{{bookingId}}/payment
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "paymentMethod": "card",
+  "transactionId": "TXN123456789"
+}
+
+### ====================
+### REAL-TIME CHAT
+### ====================
+
+### Create or Get Conversation
+POST {{baseUrl}}/api/chat/conversations
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "participantId": "{{serviceProviderId}}",
+  "participantModel": "ServiceProvider",
+  "type": "direct"
+}
+
+### Create Conversation Related to Booking
+POST {{baseUrl}}/api/chat/conversations
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "participantId": "{{serviceProviderId}}",
+  "participantModel": "ServiceProvider",
+  "type": "booking_related",
+  "relatedBooking": "{{bookingId}}",
+  "relatedVehicle": "{{vehicleId}}"
+}
+
+### Get All Conversations (User)
+GET {{baseUrl}}/api/chat/conversations?status=active&page=1&limit=20
+Authorization: Bearer {{userToken}}
+
+### Get All Conversations (Service Provider)
+GET {{baseUrl}}/api/chat/conversations?status=active&page=1&limit=20
+Authorization: Bearer {{token}}
+
+### Get Single Conversation
+GET {{baseUrl}}/api/chat/conversations/{{conversationId}}
+Authorization: Bearer {{userToken}}
+
+### Get Messages in Conversation
+GET {{baseUrl}}/api/chat/conversations/{{conversationId}}/messages?page=1&limit=50
+Authorization: Bearer {{userToken}}
+
+### Search Messages
+GET {{baseUrl}}/api/chat/conversations/{{conversationId}}/messages/search?query=hello&type=text
+Authorization: Bearer {{userToken}}
+
+### Get Unread Count
+GET {{baseUrl}}/api/chat/unread-count
+Authorization: Bearer {{userToken}}
+
+### Mark Conversation as Read
+PUT {{baseUrl}}/api/chat/conversations/{{conversationId}}/mark-read
+Authorization: Bearer {{userToken}}
+
+### Archive Conversation
+PUT {{baseUrl}}/api/chat/conversations/{{conversationId}}/archive
+Authorization: Bearer {{userToken}}
+
+### Delete Conversation
+DELETE {{baseUrl}}/api/chat/conversations/{{conversationId}}
+Authorization: Bearer {{userToken}}
+
+### Upload Chat Media
+POST {{baseUrl}}/api/chat/upload
+Authorization: Bearer {{userToken}}
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW
+
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="file"; filename="test.jpg"
+Content-Type: image/jpeg
+
+< ./test-image.jpg
+------WebKitFormBoundary7MA4YWxkTrZu0gW--
+
+
