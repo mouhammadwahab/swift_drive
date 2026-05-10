@@ -1,4 +1,11 @@
 import './globals.css';
+import { Geist } from 'next/font/google';
+import { AdminRootLayoutContent } from './RootLayoutClient';
+
+const geistSans = Geist({
+  variable: '--font-geist-sans',
+  subsets: ['latin'],
+});
 
 export const metadata = {
   title: 'SwiftDrive Admin Panel',
@@ -7,10 +14,8 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body suppressHydrationWarning>
-        {children}
-      </body>
-    </html>
+    <AdminRootLayoutContent fontVariable={geistSans.variable}>
+      {children}
+    </AdminRootLayoutContent>
   );
 }

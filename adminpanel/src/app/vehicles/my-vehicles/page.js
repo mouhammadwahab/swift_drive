@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { AdminShell } from '@/components/AdminShell';
 import './page.css';
 
@@ -91,12 +92,12 @@ export default function AdminVehiclesPage() {
             });
             const json = await response.json().catch(() => ({}));
             if (!response.ok) {
-                window.alert(json.message || json.error || 'Delete failed');
+                toast.error(json.message || json.error || 'Delete failed');
                 return;
             }
             setVehicles((prev) => prev.filter((v) => String(v._id) !== vid));
         } catch (err) {
-            window.alert(err.message || 'Delete failed');
+            toast.error(err.message || 'Delete failed');
         } finally {
             setDeletingId(null);
         }

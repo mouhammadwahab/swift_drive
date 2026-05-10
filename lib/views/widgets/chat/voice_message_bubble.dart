@@ -34,7 +34,7 @@ class VoiceMessageBubble extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F4F9),
+              color: AppColors.surfaceVariant,
               borderRadius: BorderRadius.circular(28),
             ),
             child: Row(

@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { getStripe } = require('./stripeClient');
 const { toStripeAmount, fromStripeMinorAmount } = require('./stripeAmount');
 const { Payment, Booking } = require('../../models');
+const { notifyAdminAnalyticsChanged } = require('../adminAnalyticsRealtime');
 
 function sameCustomer(paymentCustomerId, userId) {
     return String(paymentCustomerId) === String(userId);
@@ -150,6 +151,7 @@ async function markPaymentSucceeded(payment, intent) {
         booking.status = 'confirmed';
     }
     await booking.save();
+    notifyAdminAnalyticsChanged();
 }
 
 /**
@@ -226,6 +228,7 @@ async function handleStripeWebhookEvent(event) {
                 booking.payment.refundAmount = payment.refund?.amount || 0;
                 await booking.save();
             }
+            notifyAdminAnalyticsChanged();
             break;
         }
         default:

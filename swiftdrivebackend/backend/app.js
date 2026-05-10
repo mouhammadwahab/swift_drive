@@ -126,6 +126,7 @@ app.get('/health', (req, res) => {
 // Routes
 const serviceProviderAuthRoutes = require('./src/routes/serviceProviderAuth.routes');
 const vehicleRoutes = require('./src/routes/vehicle.routes');
+const driverRoutes = require('./src/routes/driver.routes');
 const bookingRoutes = require('./src/routes/booking.routes');
 const providerBookingRoutes = require('./src/routes/providerBooking.routes');
 const { protectServiceProvider, protect, authorize } = require('./src/middlewares/auth');
@@ -150,6 +151,7 @@ const paymentRoutes = require('./src/routes/payment.routes');
 // Mount routes — nested /service-providers paths MUST register before router.use('/api/service-providers', …)
 // or GET /service-providers/bookings/:id falls through incorrectly and yields app-level 404.
 app.use('/api/service-providers/vehicles', vehicleRoutes);
+app.use('/api/service-providers/drivers', driverRoutes);
 // Express 5 + mounted router can miss router.get('/:id'); bind exact paths here (statistics BEFORE :id).
 app.get('/api/service-providers/bookings/statistics', protectServiceProvider, getBookingStatistics);
 app.get('/api/service-providers/bookings/:id', protectServiceProvider, getProviderBookingById);

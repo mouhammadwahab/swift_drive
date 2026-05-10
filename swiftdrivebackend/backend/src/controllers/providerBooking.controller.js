@@ -46,6 +46,10 @@ exports.getProviderBookings = async (req, res) => {
                     'customer',
                     'firstName lastName email phone profilePicture address driverLicense cnic'
                 )
+                .populate(
+                    'assignedDriver',
+                    'firstName lastName phone photo rating dailyRate languages'
+                )
                 .sort(sortOptions)
                 .skip(skip)
                 .limit(limit)
@@ -93,6 +97,10 @@ exports.getProviderBookingById = async (req, res) => {
             .populate(
                 'customer',
                 'firstName lastName email phone profilePicture address driverLicense cnic'
+            )
+            .populate(
+                'assignedDriver',
+                'firstName lastName phone photo rating dailyRate languages experienceYears bio'
             )
             .lean();
 

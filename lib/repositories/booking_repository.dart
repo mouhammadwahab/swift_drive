@@ -43,6 +43,10 @@ class CreateBookingInput {
   final num totalAmount;
   final String rentalType;
 
+  /// Selected driver for chauffeur rentals. Required by the backend for
+  /// `rentalType == 'chauffeur'` bookings; ignored otherwise.
+  final String? driverId;
+
   const CreateBookingInput({
     required this.car,
     required this.customerId,
@@ -54,6 +58,7 @@ class CreateBookingInput {
     required this.taxes,
     required this.totalAmount,
     this.rentalType = 'self',
+    this.driverId,
   });
 }
 

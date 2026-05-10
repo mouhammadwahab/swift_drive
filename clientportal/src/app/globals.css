@@ -1,13 +1,46 @@
 @import "tailwindcss";
 
-/* Client portal is a light UI; keep native inputs/selects readable (OS dark mode otherwise paints light text). */
+/*
+ * SwiftDrive design tokens — keep in sync with lib/config/theme/app_colors.dart (Flutter).
+ */
 html {
   color-scheme: light;
 }
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --sd-ink: #0f172a;
+  --sd-bg: #f4f6fa;
+  --sd-bg-soft: #eef1f6;
+  --sd-surface: #ffffff;
+  --sd-surface-elevated: #ffffff;
+  --sd-text: #0f172a;
+  --sd-text-secondary: #6b7280;
+  --sd-text-muted: #9ca3af;
+  --sd-border: #e5e7eb;
+  --sd-border-strong: #d1d5db;
+  --sd-primary: #2563eb;
+  --sd-primary-dark: #1d4ed8;
+  --sd-primary-tint: #eaf1ff;
+  /* Accent matches header gradient end (primary → primary-dark); secondary is brand orange. */
+  --sd-accent: #1d4ed8;
+  --sd-secondary: #ff8a3d;
+  --sd-success: #10b981;
+  --sd-success-soft: #ecfdf5;
+  --sd-danger: #ef4444;
+  --sd-danger-soft: #fef2f2;
+  --sd-warning: #f59e0b;
+  --sd-warning-soft: #fffbeb;
+  --sd-sidebar: #0f172a;
+  --sd-sidebar-end: #111827;
+  --sd-sidebar-text: #e2e8f0;
+  --sd-sidebar-muted: #93c5fd;
+  --sd-radius-lg: 1rem;
+  --sd-radius-xl: 1.25rem;
+  --sd-shadow-toast: 0 10px 40px -12px rgba(15, 23, 42, 0.25), 0 4px 16px -4px rgba(15, 23, 42, 0.12);
+  --sd-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --background: var(--sd-bg);
+  --foreground: var(--sd-text);
 }
 
 @theme inline {
@@ -18,9 +51,73 @@ html {
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  background-color: var(--sd-bg);
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(37, 99, 235, 0.08), transparent 42%),
+    radial-gradient(circle at 100% 80%, rgba(255, 138, 61, 0.06), transparent 38%);
+  background-attachment: fixed;
+  color: var(--sd-text);
+  font-family: var(--sd-font-sans);
+}
+
+/* React Hot Toast — professional cards aligned with theme */
+.sd-toast {
+  font-family: var(--sd-font-sans) !important;
+  font-size: 0.9375rem !important;
+  font-weight: 500 !important;
+  line-height: 1.45 !important;
+  border-radius: var(--sd-radius-xl) !important;
+  padding: 14px 18px !important;
+  box-shadow: var(--sd-shadow-toast) !important;
+  border: 1px solid var(--sd-border) !important;
+  max-width: min(420px, calc(100vw - 32px)) !important;
+}
+
+.sd-toast-success {
+  background: var(--sd-surface-elevated) !important;
+  color: var(--sd-ink) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+  border-left: 4px solid var(--sd-success) !important;
+}
+
+.sd-toast-error {
+  background: var(--sd-surface-elevated) !important;
+  color: var(--sd-ink) !important;
+  border-color: rgba(239, 68, 68, 0.3) !important;
+  border-left: 4px solid var(--sd-danger) !important;
+}
+
+.sd-toast-warning {
+  background: var(--sd-surface-elevated) !important;
+  color: var(--sd-ink) !important;
+  border-color: rgba(245, 158, 11, 0.4) !important;
+  border-left: 4px solid var(--sd-warning) !important;
+}
+
+.sd-toast-loading {
+  background: var(--sd-surface-elevated) !important;
+  color: var(--sd-ink) !important;
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  border-left: 4px solid var(--sd-primary) !important;
+}
+
+.sd-toast-default {
+  background: var(--sd-surface-elevated) !important;
+  color: var(--sd-ink) !important;
+}
+
+/* Toaster container — safe area on notched phones */
+.sd-toaster-container {
+  top: env(safe-area-inset-top, 12px) !important;
+  right: max(12px, env(safe-area-inset-right)) !important;
+}
+
+@media (max-width: 480px) {
+  .sd-toaster-container {
+    left: max(12px, env(safe-area-inset-left)) !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+    width: auto !important;
+  }
 }
 
 /* Default form controls */
@@ -104,4 +201,3 @@ textarea::placeholder {
   color: #000000 !important;
   -webkit-text-fill-color: #000000 !important;
 }
-

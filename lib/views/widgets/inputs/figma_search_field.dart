@@ -45,7 +45,7 @@ class FigmaSearchField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       child: Row(
         children: [
-          const Icon(Icons.search, color: Color(0xFF9AA3AF), size: 20),
+          Icon(Icons.search, color: AppColors.textHint, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
@@ -60,7 +60,7 @@ class FigmaSearchField extends StatelessWidget {
                 hintText: hint,
                 hintStyle: const TextStyle(
                   fontSize: 14,
-                  color: Color(0xFF9AA3AF),
+                  color: AppColors.textHint,
                 ),
                 border: InputBorder.none,
                 isDense: true,

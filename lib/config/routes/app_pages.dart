@@ -17,6 +17,7 @@ import '../../views/screens/bookings/booking_done_screen.dart';
 import '../../views/screens/bookings/checkout_payment_screen.dart';
 import '../../views/screens/bookings/e_receipt_screen.dart';
 import '../../views/screens/bookings/my_bookings_screen.dart';
+import '../../views/screens/bookings/rate_driver_screen.dart';
 import '../../views/screens/chat/chat_conversation_screen.dart';
 import '../../views/screens/chat/chats_screen.dart';
 import '../../views/screens/damage/ai_inspection_intro_screen.dart';
@@ -137,6 +138,11 @@ class AppPages {
     GetPage(
       name: AppRoutes.eReceipt,
       page: () => EReceiptScreen(booking: Get.arguments as BookingModel),
+    ),
+    GetPage(
+      name: AppRoutes.rateDriver,
+      page: () => RateDriverScreen(booking: Get.arguments as BookingModel),
+      binding: _BookingBinding(),
     ),
     GetPage(
       name: AppRoutes.aiInspectionIntro,

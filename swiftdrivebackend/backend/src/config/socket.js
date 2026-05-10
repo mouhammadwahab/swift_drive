@@ -1,6 +1,6 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
-const { User, ServiceProvider, Conversation, Message } = require('../models');
+const { User, ServiceProvider, Conversation, Message, Admin } = require('../models');
 
 /** Simple per-user window for abusive `send_message` bursts */
 const socketChatBurst = new Map();
@@ -63,10 +63,22 @@ const initializeSocket = (server) => {
             const decoded = jwt.verify(token, process.env.JWT_SECRET);
             const role = decoded.role;
 
+            if (role === 'admin') {
+                const admin = await Admin.findById(decoded.id).select('-password');
+                if (!admin) {
+                    return next(new Error('Admin profile missing for this token.'));
+                }
+                socket.userId = admin._id.toString();
+                socket.userRole = 'admin';
+                socket.userModel = 'Admin';
+                socket.user = admin;
+                return next();
+            }
+
             if (role !== 'customer' && role !== 'service_provider') {
                 return next(
                     new Error(
-                        `Chat socket: unsupported role "${role || 'none'}". Use a customer or service provider token.`
+                        `Chat socket: unsupported role "${role || 'none'}". Use a customer, service provider, or admin token.`
                     )
                 );
             }
@@ -111,6 +123,10 @@ const initializeSocket = (server) => {
 
         // Join user's personal room
         socket.join(socket.userId);
+
+        if (socket.userRole === 'admin') {
+            socket.join('admin:analytics');
+        }
 
         // Emit online status to user's conversations
         emitOnlineStatus(socket.userId, true);

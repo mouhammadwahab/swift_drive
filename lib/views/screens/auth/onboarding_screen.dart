@@ -140,7 +140,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         decoration: BoxDecoration(
                           color: i == _index
                               ? AppColors.primary
-                              : const Color(0xFFD8DDE6),
+                              : AppColors.outline,
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
@@ -188,7 +188,7 @@ class _OnboardingSlide extends StatelessWidget {
                   page.image,
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => Container(
-                    color: const Color(0xFFF7F9FC),
+                    color: AppColors.surfaceVariant,
                     alignment: Alignment.center,
                     child: const Icon(
                       Icons.directions_car_filled,

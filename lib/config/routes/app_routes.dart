@@ -24,6 +24,7 @@ class AppRoutes {
   static const String bookingDone = '/booking-done';
   static const String myBookings = '/my-bookings';
   static const String eReceipt = '/e-receipt';
+  static const String rateDriver = '/rate-driver';
 
   static const String aiInspectionIntro = '/ai-inspection-intro';
   static const String damageCheck = '/damage-check';

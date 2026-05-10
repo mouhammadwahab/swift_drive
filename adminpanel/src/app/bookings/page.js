@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { AdminShell } from '@/components/AdminShell';
 import './page.css';
 
@@ -88,7 +89,7 @@ export default function AdminBookingsPage() {
       });
       if (!res.ok) {
         const t = await res.text().catch(() => '');
-        window.alert(t || res.statusText || 'No damage report for this booking yet.');
+        toast(t || res.statusText || 'No damage report for this booking yet.');
         return;
       }
       const blob = await res.blob();
@@ -96,7 +97,7 @@ export default function AdminBookingsPage() {
       window.open(u, '_blank', 'noopener,noreferrer');
       setTimeout(() => URL.revokeObjectURL(u), 120_000);
     } catch (err) {
-      window.alert(err.message || 'Failed to open report');
+      toast.error(err.message || 'Failed to open report');
     }
   };
 
@@ -118,12 +119,12 @@ export default function AdminBookingsPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        window.alert(json.message || json.error || 'Delete failed');
+        toast.error(json.message || json.error || 'Delete failed');
         return;
       }
       await load();
     } catch (err) {
-      window.alert(err.message || 'Delete failed');
+      toast.error(err.message || 'Delete failed');
     } finally {
       setDeletingId(null);
     }

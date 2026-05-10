@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { AdminShell } from '@/components/AdminShell';
 import './page.css';
 
@@ -89,12 +90,12 @@ export default function ShowroomsPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        window.alert(json.message || json.error || 'Delete failed');
+        toast.error(json.message || json.error || 'Delete failed');
         return;
       }
       await load();
     } catch (err) {
-      window.alert(err.message || 'Delete failed');
+      toast.error(err.message || 'Delete failed');
     } finally {
       setDeletingId(null);
     }

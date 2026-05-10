@@ -554,7 +554,7 @@ class _CodeBlock extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(12, 10, 36, 10),
           decoration: BoxDecoration(
-            color: const Color(0xFF111827),
+            color: AppColors.surfaceDark,
             borderRadius: BorderRadius.circular(10),
           ),
           child: SelectableText(
@@ -562,7 +562,7 @@ class _CodeBlock extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               fontFamily: 'monospace',
-              color: Color(0xFFE5E7EB),
+              color: AppColors.textPrimaryDark,
               height: 1.6,
             ),
           ),

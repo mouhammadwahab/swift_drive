@@ -1,4 +1,4 @@
-const { Vehicle, User, Booking, ServiceProvider } = require('../../models');
+const { Vehicle, User, Booking, ServiceProvider, Driver } = require('../../models');
 const { sendSuccess, sendError, asyncHandler } = require('../../services/responseService');
 
 /**
@@ -12,6 +12,7 @@ exports.getAdminDashboardOverview = asyncHandler(async (req, res) => {
 
         const [
             pendingVehicles,
+            pendingDrivers,
             approvedVehicles,
             pendingShowroomVerifications,
             totalCustomers,
@@ -22,6 +23,7 @@ exports.getAdminDashboardOverview = asyncHandler(async (req, res) => {
             seriesRaw
         ] = await Promise.all([
             Vehicle.countDocuments({ approvalStatus: 'pending' }),
+            Driver.countDocuments({ approvalStatus: 'pending' }),
             Vehicle.countDocuments({ approvalStatus: 'approved' }),
             ServiceProvider.countDocuments({
                 'verification.status': { $in: ['pending', 'under_review'] },
@@ -88,7 +90,9 @@ exports.getAdminDashboardOverview = asyncHandler(async (req, res) => {
         });
 
         const pendingVehicleRequests = pendingVehicles;
-        const pendingRequests = pendingVehicleRequests + pendingShowroomVerifications;
+        const pendingDriverRequests = pendingDrivers;
+        const pendingRequests =
+            pendingVehicleRequests + pendingDriverRequests + pendingShowroomVerifications;
 
         const recentBookings = recentBookingsRaw.map((b) => ({
             id: String(b._id),
@@ -116,8 +120,10 @@ exports.getAdminDashboardOverview = asyncHandler(async (req, res) => {
         sendSuccess(res, 200, 'Overview loaded', {
             pendingRequests,
             pendingVehicleRequests,
+            pendingDriverRequests,
             pendingShowroomVerifications,
             pendingVehicles,
+            pendingDrivers,
             approvedVehicles,
             totalCustomers,
             activeCustomers,

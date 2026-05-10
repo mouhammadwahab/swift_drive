@@ -19,25 +19,18 @@ function refUserId(u) {
   return '';
 }
 
-/** Primary phone string for populated User (`phone` string) or ServiceProvider (`phone.primary`). */
-function participantPhone(p) {
-  const u = p?.user;
-  if (!u || typeof u !== 'object') return '';
-  const raw = u.phone;
-  if (typeof raw === 'string' && raw.trim()) return raw.trim();
-  if (raw && typeof raw === 'object') {
-    const s = String(raw.primary || raw.secondary || '').trim();
-    if (s) return s;
-  }
-  return '';
-}
-
 function participantLabel(p) {
   const u = p?.user;
-  if (!u) return 'Customer';
+  if (!u) return '';
   if (typeof u === 'string') {
     const id = String(u);
     return id.length >= 8 ? `Customer (${id.slice(-6)})` : 'Customer';
+  }
+  if (typeof u === 'object') {
+    const ownerFull = (u.ownerFullName || '').trim();
+    if (ownerFull) return ownerFull;
+    const fullNm = (u.fullName || '').trim();
+    if (fullNm) return fullNm;
   }
   if (typeof u === 'object' && !u.firstName && !u.lastName && !u.email && !u.companyName) {
     const rid = refUserId(u);
@@ -103,6 +96,50 @@ function mergeSortedByCreatedAt(prev, msg) {
   return next;
 }
 
+/** List/socket refreshes often omit `lastMessage.sender` and leave `participants[].user` null — keep richer nested data. */
+function mergeLastMessagePreserveSender(prevLm, nextLm) {
+  if (!nextLm) return prevLm;
+  if (!prevLm) return nextLm;
+  const merged = { ...prevLm, ...nextLm };
+  const nextSender = nextLm?.sender;
+  const nextSenderMissing =
+    nextSender == null ||
+    (typeof nextSender === 'object' && nextSender !== null && Object.keys(nextSender).length === 0);
+  if (prevLm?.sender && typeof prevLm.sender === 'object' && nextSenderMissing) {
+    merged.sender = prevLm.sender;
+  }
+  if ((!nextLm.senderModel || nextLm.senderModel === '') && prevLm.senderModel) {
+    merged.senderModel = prevLm.senderModel;
+  }
+  return merged;
+}
+
+function mergeParticipantsPreserveUser(prevParts, nextParts) {
+  if (!Array.isArray(nextParts) || nextParts.length === 0) return nextParts ?? prevParts;
+  const prevById = new Map((prevParts || []).map((p) => [String(p._id ?? p.id ?? ''), p]));
+  return nextParts.map((np) => {
+    const key = String(np._id ?? np.id ?? '');
+    const pp = prevById.get(key);
+    if (!pp) return np;
+    if (pp.user && typeof pp.user === 'object' && (np.user == null || np.user === undefined)) {
+      return { ...np, user: pp.user };
+    }
+    if (pp.user && np.user && typeof pp.user === 'object' && typeof np.user === 'object') {
+      return { ...np, user: { ...pp.user, ...np.user } };
+    }
+    return np;
+  });
+}
+
+function mergeConversationPreserveRichFields(prev, incoming) {
+  if (!incoming) return prev;
+  if (!prev) return incoming;
+  const merged = { ...incoming };
+  merged.lastMessage = mergeLastMessagePreserveSender(prev.lastMessage, incoming.lastMessage);
+  merged.participants = mergeParticipantsPreserveUser(prev.participants, incoming.participants);
+  return merged;
+}
+
 /**
  * Browser chat inbox for customer JWT or service-provider JWT ("showroom").
  * Uses REST + Socket.IO; HTTP polling only when disconnected.
@@ -131,6 +168,9 @@ export default function PortalChatMessagesView({
   const socketRef = useRef(null);
   const prevSelectionRef = useRef(null);
   const selectedIdRef = useRef(null);
+  const silentReloadTimerRef = useRef(null);
+  /** Stable partner title while list/socket payloads temporarily strip nested user fields. */
+  const partnerLabelByConvRef = useRef(new Map());
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -161,13 +201,30 @@ export default function PortalChatMessagesView({
           setConversations([]);
           return;
         }
-        setConversations(json.data?.conversations || []);
+        const incoming = json.data?.conversations || [];
+        setConversations((prev) => {
+          if (!prev.length) return incoming;
+          const prevById = new Map(prev.map((c) => [String(c._id), c]));
+          return incoming.map((c) => {
+            const old = prevById.get(String(c._id));
+            return old ? mergeConversationPreserveRichFields(old, c) : c;
+          });
+        });
       } finally {
         if (!opts.silent) setLoadingList(false);
       }
     },
     [bearerHeaders, chatToken]
   );
+
+  /** Coalesce rapid socket-driven list refreshes so thin API rows do not flash the UI. */
+  const scheduleSilentConversationReload = useCallback(() => {
+    if (silentReloadTimerRef.current) clearTimeout(silentReloadTimerRef.current);
+    silentReloadTimerRef.current = setTimeout(() => {
+      silentReloadTimerRef.current = null;
+      void loadConversations({ silent: true });
+    }, 450);
+  }, [loadConversations]);
 
   const lastIsolationRef = useRef(null);
   useEffect(() => {
@@ -178,6 +235,7 @@ export default function PortalChatMessagesView({
 
     const frame = requestAnimationFrame(() => {
       if (switched) {
+        partnerLabelByConvRef.current = new Map();
         setSelectedId(null);
         setMessages([]);
       }
@@ -187,8 +245,9 @@ export default function PortalChatMessagesView({
   }, [accountIsolationKey, chatToken, loadConversations]);
 
   const loadMessages = useCallback(async () => {
-    if (!selectedId || !chatToken) return;
-    const res = await fetch(`/api/chat/conversations/${selectedId}/messages?limit=80`, {
+    const id = selectedId;
+    if (!id || !chatToken) return;
+    const res = await fetch(`/api/chat/conversations/${id}/messages?limit=80`, {
       headers: bearerHeaders(),
       cache: 'no-store',
     });
@@ -199,6 +258,7 @@ export default function PortalChatMessagesView({
       const tb = new Date(b.createdAt || 0).getTime();
       return ta - tb;
     });
+    if (String(selectedIdRef.current) !== String(id)) return;
     setMessages(sorted);
   }, [selectedId, bearerHeaders, chatToken]);
 
@@ -223,7 +283,9 @@ export default function PortalChatMessagesView({
         const conv = json.data?.conversation;
         if (cancelled || !conv?._id) return;
         setConversations((prev) =>
-          prev.map((c) => (String(c._id) === String(conv._id) ? { ...c, ...conv } : c))
+          prev.map((c) =>
+            String(c._id) === String(conv._id) ? mergeConversationPreserveRichFields(c, conv) : c
+          )
         );
       } catch {
         /* ignore */
@@ -247,19 +309,22 @@ export default function PortalChatMessagesView({
     const bumpPreview = (msg, cidRaw) => {
       const excerpt = messageTextPreview(msg);
       const cid = String(cidRaw || convIdFromMessage(msg));
+      const snd = msg?.sender;
       setConversations((prev) =>
-        prev.map((x) =>
-          String(x._id) === cid
-            ? {
-                ...x,
-                lastMessage: {
-                  ...x.lastMessage,
-                  content: excerpt,
-                  timestamp: msg.createdAt ? new Date(msg.createdAt).toISOString() : undefined,
-                },
-              }
-            : x
-        )
+        prev.map((x) => {
+          if (String(x._id) !== cid) return x;
+          const baseLm = x.lastMessage || {};
+          const patch = {
+            ...baseLm,
+            content: excerpt,
+            timestamp: msg.createdAt ? new Date(msg.createdAt).toISOString() : undefined,
+          };
+          if (snd && typeof snd === 'object') {
+            patch.sender = snd;
+            if (msg.senderModel) patch.senderModel = msg.senderModel;
+          }
+          return { ...x, lastMessage: mergeLastMessagePreserveSender(baseLm, patch) };
+        })
       );
     };
 
@@ -287,7 +352,7 @@ export default function PortalChatMessagesView({
       if (!message || !cid) return;
 
       bumpPreview(message, cid);
-      loadConversations({ silent: true });
+      scheduleSilentConversationReload();
 
       const open = selectedIdRef.current ? String(selectedIdRef.current) : '';
       if (open === cid) {
@@ -300,7 +365,7 @@ export default function PortalChatMessagesView({
       if (!message || !cid) return;
 
       bumpPreview(message, cid);
-      loadConversations({ silent: true });
+      scheduleSilentConversationReload();
 
       const open = selectedIdRef.current ? String(selectedIdRef.current) : '';
       if (open === String(cid)) {
@@ -309,11 +374,11 @@ export default function PortalChatMessagesView({
     });
 
     socket.on('new_message_notification', (payload = {}) => {
-      loadConversations({ silent: true });
       const inner = payload.message;
       if (inner && payload.conversationId) {
         bumpPreview(inner, String(payload.conversationId));
       }
+      scheduleSilentConversationReload();
     });
 
     socket.on('joined_conversation', () => {
@@ -321,6 +386,10 @@ export default function PortalChatMessagesView({
     });
 
     return () => {
+      if (silentReloadTimerRef.current) {
+        clearTimeout(silentReloadTimerRef.current);
+        silentReloadTimerRef.current = null;
+      }
       socket.off('error', onErr);
       try {
         socket.disconnect();
@@ -331,7 +400,7 @@ export default function PortalChatMessagesView({
       setSocketConnected(false);
       setSocketEverConnected(false);
     };
-  }, [accountIsolationKey, chatToken, loadConversations]);
+  }, [accountIsolationKey, chatToken, scheduleSilentConversationReload]);
 
   /** join / leave conversation rooms */
   useEffect(() => {
@@ -399,18 +468,58 @@ export default function PortalChatMessagesView({
     if (!me) {
       return parts.find((p) => p.userModel !== viewerMessageModel) || parts.find((p) => p.userModel === 'User') || parts[0];
     }
+    const self = parts.find((p) => refUserId(p.user) === me);
+    if (self && parts.length >= 2) {
+      const notSelf = parts.find((p) => p !== self);
+      if (notSelf) return notSelf;
+    }
     const other = parts.find((p) => {
       const pid = refUserId(p.user);
       return pid && pid !== me;
     });
-    return other || parts[0];
+    return other || parts.find((p) => p.userModel === 'User') || parts[0];
+  };
+
+  /** Sidebar + header: resolve counterparty when one participant slot has `user: null` (list API) or labels need lastMessage.sender. */
+  const conversationPartnerLabel = (conv) => {
+    if (!conv) return '';
+    const id = String(conv._id || '');
+    const me = String(getViewerMongoId?.() ?? '').trim();
+    const other = otherParticipant(conv);
+    let label = participantLabel(other);
+
+    if (!label || label === 'Customer') {
+      const populatedCounterparty = (conv.participants || []).find(
+        (p) =>
+          p?.user &&
+          typeof p.user === 'object' &&
+          refUserId(p.user) &&
+          me &&
+          refUserId(p.user) !== me
+      );
+      if (populatedCounterparty) label = participantLabel(populatedCounterparty);
+    }
+
+    if (!label || label === 'Customer') {
+      const sender = conv?.lastMessage?.sender;
+      if (sender && typeof sender === 'object') {
+        const sid = refUserId(sender);
+        if (!me || sid !== me) label = participantLabel({ user: sender });
+      }
+    }
+
+    const resolved = label || 'Customer';
+    if (id && resolved && resolved !== 'Customer') {
+      partnerLabelByConvRef.current.set(id, resolved);
+      return resolved;
+    }
+    const cached = id ? partnerLabelByConvRef.current.get(id) : undefined;
+    if (cached) return cached;
+    return resolved;
   };
 
   const activeConv = conversations.find((c) => c._id === selectedId);
-  const activeOtherPart = selectedId && activeConv ? otherParticipant(activeConv) : null;
-  const activeTitle =
-    selectedId && activeConv ? participantLabel(activeOtherPart) : '';
-  const activePhone = selectedId && activeConv ? participantPhone(activeOtherPart) : '';
+  const activeTitle = selectedId && activeConv ? conversationPartnerLabel(activeConv) : '';
 
   const badgeLabel = socketConnected ? 'Live' : socketEverConnected ? 'Reconnecting' : 'Auto-refresh';
   const badgeTitle = socketConnected
@@ -420,16 +529,16 @@ export default function PortalChatMessagesView({
       : 'No live socket yet; inbox still loads over HTTP. Set NEXT_PUBLIC_SOCKET_URL to your backend origin (same host as the API, e.g. http://localhost:6000).';
 
   return (
-    <div className="bg-gradient-to-b from-slate-100 to-slate-200/80 min-h-[calc(100vh-4rem)]">
-      <div className="max-w-6xl mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-3 gap-4 md:h-[calc(100vh-5rem)]">
+    <div className="bg-gradient-to-b from-[var(--sd-bg-soft)] to-[var(--sd-bg)] min-h-[calc(100dvh-4rem)]">
+      <div className="max-w-6xl mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-3 gap-4 md:h-[calc(100dvh-5rem)] min-w-0">
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col ring-1 ring-slate-900/5">
           <div className="p-4 border-b border-slate-100 bg-slate-900 text-white">
-            <p className="text-xs font-semibold uppercase tracking-wider text-sky-300">Inbox</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--sd-sidebar-muted)]">Inbox</p>
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-lg font-bold">Conversations</h2>
               <span
                 className={`shrink-0 text-[10px] font-semibold uppercase tracking-wide rounded-full px-2 py-0.5 ${
-                  socketConnected ? 'bg-emerald-600/90 text-white' : 'bg-sky-700/90 text-white'
+                  socketConnected ? 'bg-[var(--sd-success)]/90 text-white' : 'bg-[var(--sd-primary-dark)]/90 text-white'
                 }`}
                 title={badgeTitle}
               >
@@ -444,44 +553,28 @@ export default function PortalChatMessagesView({
               <p className="p-4 text-slate-500 text-sm">No conversations yet.</p>
             ) : (
               conversations.map((c) => {
-                const rowOther = otherParticipant(c);
-                const rowLabel = participantLabel(rowOther);
-                const rowPhone = participantPhone(rowOther);
-                const telHref = rowPhone ? `tel:${String(rowPhone).replace(/\D/g, '')}` : '';
+                const rowLabel = conversationPartnerLabel(c);
 
                 return (
                 <button
                   key={c._id}
                   type="button"
                   onClick={() => {
-                    setSelectedId(c._id);
+                    const sid = c._id;
+                    selectedIdRef.current = sid;
+                    setSelectedId(sid);
                     setConversations((prev) =>
-                      prev.map((x) => (x._id === c._id ? { ...x, unreadCount: 0 } : x))
+                      prev.map((x) => (x._id === sid ? { ...x, unreadCount: 0 } : x))
                     );
                   }}
                   className={`w-full text-left px-4 py-3 border-b border-slate-100 transition hover:bg-slate-50 ${
-                    selectedId === c._id ? 'bg-sky-50 border-l-4 border-l-sky-500 pl-3' : ''
+                    selectedId === c._id ? 'bg-[var(--sd-primary-tint)] border-l-4 border-l-[var(--sd-primary)] pl-3' : ''
                   }`}
                 >
                   <div className="font-semibold text-slate-900 text-sm">{rowLabel}</div>
-                  {rowPhone ? (
-                    <div className="text-xs text-slate-600 mt-0.5 truncate">
-                      {telHref ? (
-                        <a
-                          href={telHref}
-                          className="text-sky-700 hover:text-sky-600 underline underline-offset-2"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {rowPhone}
-                        </a>
-                      ) : (
-                        rowPhone
-                      )}
-                    </div>
-                  ) : null}
                   <div className="text-xs text-slate-500 truncate mt-0.5">{c.lastMessage?.content || '—'}</div>
                   {c.unreadCount > 0 && (
-                    <span className="inline-flex mt-1.5 items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-sky-600 text-white text-[10px] font-bold">
+                    <span className="inline-flex mt-1.5 items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-[var(--sd-primary)] text-white text-[10px] font-bold">
                       {c.unreadCount}
                     </span>
                   )}
@@ -506,18 +599,8 @@ export default function PortalChatMessagesView({
           ) : (
             <>
               <div className="px-4 py-3 border-b border-slate-100 bg-gradient-to-r from-slate-900 to-slate-800 text-white shrink-0">
-                <p className="text-xs text-sky-300 font-medium uppercase tracking-wide">Chat with</p>
+                <p className="text-xs text-[var(--sd-sidebar-muted)] font-medium uppercase tracking-wide">Chat with</p>
                 <p className="text-lg font-bold truncate">{activeTitle}</p>
-                {activePhone ? (
-                  <p className="text-sm text-sky-100/95 truncate mt-1">
-                    <a
-                      href={`tel:${activePhone.replace(/\D/g, '')}`}
-                      className="underline decoration-sky-200/70 underline-offset-2 hover:text-white"
-                    >
-                      {activePhone}
-                    </a>
-                  </p>
-                ) : null}
               </div>
               <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0 bg-slate-50/80">
                 {messages.length === 0 ? (
@@ -533,7 +616,7 @@ export default function PortalChatMessagesView({
                         <div
                           className={`rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${
                             isMine
-                              ? 'bg-sky-600 text-white rounded-br-md'
+                              ? 'bg-[var(--sd-primary)] text-white rounded-br-md'
                               : 'bg-white text-slate-900 border border-slate-200 rounded-bl-md'
                           }`}
                         >
@@ -551,7 +634,7 @@ export default function PortalChatMessagesView({
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   placeholder="Type a message…"
-                  className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition"
+                  className="flex-1 min-w-0 rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-[var(--sd-primary)] focus:border-[var(--sd-primary)] outline-none transition"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
@@ -562,7 +645,7 @@ export default function PortalChatMessagesView({
                 <button
                   type="button"
                   onClick={send}
-                  className="px-5 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-semibold hover:bg-sky-500 transition shadow-sm"
+                  className="px-5 py-2.5 shrink-0 rounded-xl bg-[var(--sd-primary)] text-white text-sm font-semibold hover:bg-[var(--sd-primary-dark)] transition shadow-sm"
                 >
                   Send
                 </button>

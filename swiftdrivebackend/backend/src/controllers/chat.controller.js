@@ -8,6 +8,117 @@ function viewerMongoId(req) {
     return id == null ? '' : String(id);
 }
 
+/** Fields needed for chat UI (portal + app). */
+const USER_CHAT_FIELDS =
+    'firstName lastName email phone companyName ownerName ownerFullName profilePicture firebaseUid profile';
+const SP_CHAT_FIELDS =
+    'firstName lastName email phone companyName ownerName ownerFullName profilePicture firebaseUid profile businessAddress';
+
+function attachSyntheticFullName(doc) {
+    if (!doc || typeof doc !== 'object') return;
+    const fn = String(doc.firstName ?? '').trim();
+    const ln = String(doc.lastName ?? '').trim();
+    if ((fn || ln) && !String(doc.fullName ?? '').trim()) {
+        doc.fullName = `${fn} ${ln}`.trim();
+    }
+}
+
+async function loadUserAndProviderMapsByIds(idSet) {
+    const idArr = [...idSet].filter((id) => mongoose.Types.ObjectId.isValid(String(id)));
+    if (!idArr.length) {
+        return { userById: new Map(), spById: new Map() };
+    }
+    const [users, sps] = await Promise.all([
+        User.find({ _id: { $in: idArr } }).select(USER_CHAT_FIELDS).lean(),
+        ServiceProvider.find({ _id: { $in: idArr } }).select(SP_CHAT_FIELDS).lean()
+    ]);
+    for (const u of users) attachSyntheticFullName(u);
+    for (const s of sps) attachSyntheticFullName(s);
+    const userById = new Map(users.map((u) => [String(u._id), u]));
+    const spById = new Map(sps.map((s) => [String(s._id), s]));
+    return { userById, spById };
+}
+
+/**
+ * Resolve a participant or lastMessage sender when `refPath` populate used the wrong collection
+ * (e.g. renter Mongo id stored with userModel ServiceProvider → null user in JSON).
+ */
+function resolvePeer(id, declaredModel, userById, spById) {
+    if (id == null) return { doc: null, userModel: declaredModel };
+    const s = String(id);
+    if (!mongoose.Types.ObjectId.isValid(s)) return { doc: null, userModel: declaredModel };
+
+    if (declaredModel === 'User') {
+        if (userById.has(s)) return { doc: userById.get(s), userModel: 'User' };
+        if (spById.has(s)) return { doc: spById.get(s), userModel: 'ServiceProvider' };
+    } else if (declaredModel === 'ServiceProvider') {
+        if (spById.has(s)) return { doc: spById.get(s), userModel: 'ServiceProvider' };
+        if (userById.has(s)) return { doc: userById.get(s), userModel: 'User' };
+    } else if (declaredModel === 'Admin') {
+        return { doc: null, userModel: declaredModel };
+    }
+
+    if (userById.has(s)) return { doc: userById.get(s), userModel: 'User' };
+    if (spById.has(s)) return { doc: spById.get(s), userModel: 'ServiceProvider' };
+    return { doc: null, userModel: declaredModel };
+}
+
+async function hydrateConversationsList(conversations) {
+    if (!conversations?.length) return;
+    const ids = new Set();
+    for (const c of conversations) {
+        for (const p of c.participants || []) {
+            if (p.user != null) ids.add(String(p.user));
+        }
+        const lm = c.lastMessage;
+        if (lm?.sender != null) ids.add(String(lm.sender));
+    }
+    const { userById, spById } = await loadUserAndProviderMapsByIds(ids);
+
+    for (const c of conversations) {
+        c.participants = (c.participants || []).map((p) => {
+            if (p.user == null) return p;
+            const { doc, userModel } = resolvePeer(p.user, p.userModel, userById, spById);
+            return { ...p, user: doc, userModel: doc ? userModel : p.userModel };
+        });
+        if (c.lastMessage?.sender != null) {
+            const lm = c.lastMessage;
+            const { doc, userModel } = resolvePeer(lm.sender, lm.senderModel, userById, spById);
+            c.lastMessage = {
+                ...lm,
+                sender: doc,
+                senderModel: doc ? userModel : lm.senderModel
+            };
+        }
+    }
+}
+
+async function hydrateMessageDocuments(messages) {
+    if (!messages?.length) return;
+    const ids = new Set();
+    for (const m of messages) {
+        const su = m.sender?.user;
+        if (su != null) ids.add(String(su));
+        const rep = m.replyTo?.message;
+        if (rep && typeof rep === 'object' && rep.sender?.user != null) {
+            ids.add(String(rep.sender.user));
+        }
+    }
+    const { userById, spById } = await loadUserAndProviderMapsByIds(ids);
+
+    for (const m of messages) {
+        if (m.sender?.user != null) {
+            const { doc, userModel } = resolvePeer(m.sender.user, m.sender.userModel, userById, spById);
+            m.sender = { ...m.sender, user: doc, userModel: doc ? userModel : m.sender.userModel };
+        }
+        const rep = m.replyTo?.message;
+        if (rep && typeof rep === 'object' && rep.sender?.user != null) {
+            const { doc, userModel } = resolvePeer(rep.sender.user, rep.sender.userModel, userById, spById);
+            rep.sender = { ...rep.sender, user: doc, userModel: doc ? userModel : rep.sender.userModel };
+        }
+    }
+}
+
 /**
  * CHAT CONTROLLER
  * 
@@ -76,20 +187,16 @@ exports.getOrCreateConversation = async (req, res) => {
             }) || null;
 
         if (conversation) {
-            await conversation.populate([
-                {
-                    path: 'participants.user',
-                    select:
-                        'firstName lastName companyName ownerName profilePicture email phone profile firebaseUid'
-                },
-                { path: 'relatedBooking', select: 'bookingNumber status' },
-                { path: 'relatedVehicle', select: 'make model year images' }
-            ]);
+            const lean = await Conversation.findById(conversation._id)
+                .populate('relatedBooking', 'bookingNumber status')
+                .populate('relatedVehicle', 'make model year images')
+                .lean();
+            await hydrateConversationsList([lean]);
 
             return res.status(200).json({
                 success: true,
                 message: 'Conversation retrieved',
-                data: { conversation }
+                data: { conversation: lean }
             });
         }
 
@@ -120,19 +227,16 @@ exports.getOrCreateConversation = async (req, res) => {
             ]
         });
 
-        await conversation.populate([
-            {
-                path: 'participants.user',
-                select: 'firstName lastName companyName ownerName profilePicture email phone profile firebaseUid'
-            },
-            { path: 'relatedBooking', select: 'bookingNumber status' },
-            { path: 'relatedVehicle', select: 'make model year images' }
-        ]);
+        const leanNew = await Conversation.findById(conversation._id)
+            .populate('relatedBooking', 'bookingNumber status')
+            .populate('relatedVehicle', 'make model year images')
+            .lean();
+        await hydrateConversationsList([leanNew]);
 
         res.status(201).json({
             success: true,
             message: 'Conversation created successfully',
-            data: { conversation }
+            data: { conversation: leanNew }
         });
 
     } catch (error) {
@@ -161,30 +265,23 @@ exports.getConversations = async (req, res) => {
             'participants.isActive': true,
             status: status
         })
-            .populate({
-                path: 'participants.user',
-                select: 'firstName lastName companyName ownerName profilePicture email phone profile firebaseUid'
-            })
             .populate('relatedBooking', 'bookingNumber status startDate endDate')
             .populate('relatedVehicle', 'make model year images')
-            .populate({
-                path: 'lastMessage.sender',
-                select: 'firstName lastName companyName firebaseUid email'
-            })
             .sort({ 'lastMessage.timestamp': -1 })
             .skip(skip)
-            .limit(parseInt(limit));
+            .limit(parseInt(limit))
+            .lean();
+
+        await hydrateConversationsList(conversations);
 
         const viewerId = me;
 
         // Get unread count for current user
-        const conversationsWithUnread = conversations.map(conv => {
-            const convObj = conv.toObject();
-            const unreadCount = conv.unreadCounts.find(
+        const conversationsWithUnread = conversations.map((convObj) => {
+            const unreadCount = convObj.unreadCounts.find(
                 (u) => u.user && String(u.user) === viewerId
             );
-            convObj.unreadCount = unreadCount ? unreadCount.count : 0;
-            return convObj;
+            return { ...convObj, unreadCount: unreadCount ? unreadCount.count : 0 };
         });
 
         const total = await Conversation.countDocuments({
@@ -223,12 +320,9 @@ exports.getConversationById = async (req, res) => {
             _id: req.params.id,
             'participants.user': viewerMongoId(req)
         })
-            .populate({
-                path: 'participants.user',
-                select: 'firstName lastName companyName ownerName profilePicture email phone businessAddress profile firebaseUid'
-            })
             .populate('relatedBooking')
-            .populate('relatedVehicle');
+            .populate('relatedVehicle')
+            .lean();
 
         if (!conversation) {
             return res.status(404).json({
@@ -237,13 +331,14 @@ exports.getConversationById = async (req, res) => {
             });
         }
 
+        await hydrateConversationsList([conversation]);
+
         const viewerId = viewerMongoId(req);
         const unreadCount = conversation.unreadCounts.find(
             (u) => u.user && String(u.user) === viewerId
         );
 
-        const convObj = conversation.toObject();
-        convObj.unreadCount = unreadCount ? unreadCount.count : 0;
+        const convObj = { ...conversation, unreadCount: unreadCount ? unreadCount.count : 0 };
 
         res.status(200).json({
             success: true,
@@ -393,10 +488,8 @@ exports.sendConversationMessage = async (req, res) => {
             content: { text }
         });
 
-        await message.populate({
-            path: 'sender.user',
-            select: 'firstName lastName companyName profilePicture email firebaseUid'
-        });
+        const msgLean = await Message.findById(message._id).lean();
+        await hydrateMessageDocuments([msgLean]);
 
         conversation.lastMessage = {
             content: text.substring(0, 500),
@@ -414,7 +507,7 @@ exports.sendConversationMessage = async (req, res) => {
             'Someone';
 
         await emitChatMessageCreated({
-            message,
+            message: msgLean,
             conversation,
             senderId: me,
             senderDisplayName,
@@ -424,7 +517,7 @@ exports.sendConversationMessage = async (req, res) => {
         return res.status(201).json({
             success: true,
             message: 'Message sent',
-            data: { message }
+            data: { message: msgLean }
         });
     } catch (error) {
         console.error('Send message (REST) error:', error);
@@ -508,22 +601,16 @@ exports.getMessages = async (req, res) => {
 
         const messagesDescending = await Message.find(filter)
             .populate({
-                path: 'sender.user',
-                select: 'firstName lastName companyName profilePicture firebaseUid email'
-            })
-            .populate({
                 path: 'replyTo.message',
-                select: 'content sender',
-                populate: {
-                    path: 'sender.user',
-                    select: 'firstName lastName companyName firebaseUid email'
-                }
+                select: 'content sender createdAt'
             })
             .sort({ createdAt: -1, _id: -1 })
             .skip(skip)
-            .limit(limitNum);
+            .limit(limitNum)
+            .lean();
 
         const chronological = [...messagesDescending].reverse();
+        await hydrateMessageDocuments(chronological);
 
         const total = await Message.countDocuments({
             conversation: req.params.id,
@@ -600,13 +687,8 @@ exports.searchMessages = async (req, res) => {
             filter.type = type;
         }
 
-        const messages = await Message.find(filter)
-            .populate({
-                path: 'sender.user',
-                select: 'firstName lastName companyName profilePicture firebaseUid email'
-            })
-            .sort({ createdAt: -1 })
-            .limit(50);
+        const messages = await Message.find(filter).sort({ createdAt: -1 }).limit(50).lean();
+        await hydrateMessageDocuments(messages);
 
         res.status(200).json({
             success: true,

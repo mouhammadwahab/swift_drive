@@ -83,10 +83,14 @@ export async function providerFetch(path, options = {}) {
 }
 
 /**
- * multipart/form-data POST (e.g. damage inspections). Field name `images` per backend multer config.
+ * multipart/form-data upload (e.g. damage inspections, driver photos).
+ * Defaults to POST; pass `{ method: 'PUT' }` for updates.
  */
-export async function providerUploadForm(path, formData) {
-  return providerFetch(path, { method: 'POST', body: formData });
+export async function providerUploadForm(path, formData, options = {}) {
+  return providerFetch(path, {
+    method: options.method || 'POST',
+    body: formData,
+  });
 }
 
 /** Opens PDF/binary in a new tab (e.g. damage report). Bearer uses showroom token only. */

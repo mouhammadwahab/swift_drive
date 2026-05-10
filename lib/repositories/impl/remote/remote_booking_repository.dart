@@ -99,6 +99,10 @@ class RemoteBookingRepository implements BookingRepository {
         'time': _formatTime(returnDate),
       },
       'paymentMethod': 'card',
+      if (input.rentalType == 'chauffeur' &&
+          input.driverId != null &&
+          input.driverId!.isNotEmpty)
+        'driverId': input.driverId,
     };
     try {
       final res = await _dio.post(ApiEndpoints.bookings, data: body);

@@ -5,11 +5,12 @@ import Image from 'next/image';
 const DIMENSIONS = {
   sidebar: { width: 160, height: 36 },
   auth: { width: 188, height: 42 },
+  compact: { width: 132, height: 30 },
 };
 
 /**
  * @param {'default' | 'light'} variant — light wordmark for dark sidebar
- * @param {'sidebar' | 'auth'} size
+ * @param {'sidebar' | 'auth' | 'compact'} size
  */
 export function BrandLogo({
   variant = 'default',

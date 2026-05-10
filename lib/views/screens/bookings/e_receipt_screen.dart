@@ -10,6 +10,7 @@ import '../../../core/widgets/app_snackbar.dart';
 import '../../../models/booking_model.dart';
 import '../../../models/enums.dart';
 import '../../../repositories/review_repository.dart';
+import '../../widgets/booking_driver_summary.dart';
 import '../../widgets/headers/blue_header.dart';
 
 class EReceiptScreen extends StatelessWidget {
@@ -249,6 +250,13 @@ class EReceiptScreen extends StatelessWidget {
                         ? 'With Driver'
                         : 'Self-Driver',
                   ),
+                  if (booking.rentalType == 'chauffeur' &&
+                      booking.assignedDriver != null) ...[
+                    const SizedBox(height: 14),
+                    const _Section('Your driver'),
+                    const SizedBox(height: 8),
+                    BookingDriverSummary(driver: booking.assignedDriver!),
+                  ],
                   const _Dashed(),
                   const _Section('Charges'),
                   const SizedBox(height: 8),

@@ -1,4 +1,6 @@
-const { Booking, Vehicle, User, Owner, Review, Payment } = require('../models');
+const mongoose = require('mongoose');
+const { Booking, Vehicle, User, Owner, Review, Payment, Driver, DriverReview } = require('../models');
+const { driverPublicApprovedMatch } = require('../utils/driverApproval');
 const bookingInspection = require('../services/bookingInspection.service');
 const { buildInspectionRejectionResponse } = require('../utils/inspectionRejectionResponse');
 const { finalizeBookingAsCompleted } = require('../services/bookingFinalize.service');
@@ -215,7 +217,8 @@ exports.createBooking = async (req, res) => {
             return: returnDetails,
             paymentMethod,
             notes,
-            rentalType: rentalTypeRaw
+            rentalType: rentalTypeRaw,
+            driverId: driverIdRaw
         } = req.body;
 
         const rentalType =
@@ -301,6 +304,29 @@ exports.createBooking = async (req, res) => {
         const end = new Date(endDate);
         const now = new Date();
 
+        // Resolve and validate the optional chauffeur driver assignment.
+        let assignedDriverDoc = null;
+        if (rentalType === 'chauffeur' && driverIdRaw) {
+            if (!mongoose.Types.ObjectId.isValid(String(driverIdRaw))) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Invalid driver id'
+                });
+            }
+            assignedDriverDoc = await Driver.findOne({
+                _id: driverIdRaw,
+                owner: vehicle.owner._id,
+                status: 'active',
+                ...driverPublicApprovedMatch()
+            }).select('_id firstName lastName');
+            if (!assignedDriverDoc) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Selected driver is not available for this showroom'
+                });
+            }
+        }
+
         if (start < now) {
             return res.status(400).json({
                 success: false,
@@ -329,6 +355,22 @@ exports.createBooking = async (req, res) => {
                 success: false,
                 message: 'Vehicle is already booked for the selected dates'
             });
+        }
+
+        if (assignedDriverDoc) {
+            const driverConflict = await Booking.findOne({
+                assignedDriver: assignedDriverDoc._id,
+                status: { $in: ['confirmed', 'active', 'pending'] },
+                $or: [
+                    { startDate: { $lte: end }, endDate: { $gte: start } }
+                ]
+            }).select('_id');
+            if (driverConflict) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Selected driver is already booked for the selected dates'
+                });
+            }
         }
 
         const dailyRateNum = getVehicleDailyRate(vehicle);
@@ -369,6 +411,7 @@ exports.createBooking = async (req, res) => {
             },
             notes: notes || '',
             rentalType,
+            assignedDriver: assignedDriverDoc ? assignedDriverDoc._id : undefined,
             status: 'pending'
         });
 
@@ -387,7 +430,8 @@ exports.createBooking = async (req, res) => {
         // Populate booking details
         await booking.populate([
             { path: 'vehicle', select: 'make model year images pricing category acceptsCashSettlement acceptsDriver' },
-            { path: 'owner', select: 'firstName lastName businessName phone email' }
+            { path: 'owner', select: 'firstName lastName businessName phone email' },
+            { path: 'assignedDriver', select: 'firstName lastName phone photo rating dailyRate languages' }
         ]);
 
         res.status(201).json({
@@ -430,6 +474,7 @@ exports.getMyBookings = async (req, res) => {
                 'make model year images pricing category location acceptsCashSettlement acceptsDriver'
             )
             .populate('owner', 'firstName lastName businessName phone email')
+            .populate('assignedDriver', 'firstName lastName phone photo rating dailyRate languages')
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(parseInt(limit))
@@ -499,6 +544,7 @@ exports.getBookingById = async (req, res) => {
         })
             .populate('vehicle')
             .populate('owner', 'firstName lastName businessName phone email profilePicture')
+            .populate('assignedDriver', 'firstName lastName phone photo rating dailyRate languages experienceYears bio')
             .populate('payment.transactionId');
 
         if (!booking) {
@@ -918,6 +964,79 @@ exports.createVehicleReviewForBooking = async (req, res) => {
         });
     } catch (error) {
         return sendError(res, 500, 'Failed to submit review', error);
+    }
+};
+
+/**
+ * @desc    Submit a review for the chauffeur driver assigned to a completed booking.
+ * @route   POST /api/users/bookings/:id/driver-review
+ * @access  Protected (Customer)
+ *
+ * Body: { rating: 1-5, comment: string, tags?: string[] }
+ */
+exports.submitDriverReview = async (req, res) => {
+    try {
+        const userId = req.user._id || req.user.id;
+
+        const booking = await Booking.findOne({
+            _id: req.params.id,
+            customer: userId
+        }).select('status rentalType assignedDriver owner driverReviewed');
+
+        if (!booking) return sendError(res, 404, 'Booking not found');
+        if (booking.rentalType !== 'chauffeur') {
+            return sendError(res, 400, 'Driver review only applies to chauffeur bookings.');
+        }
+        if (!booking.assignedDriver) {
+            return sendError(res, 400, 'No driver was assigned to this booking.');
+        }
+        if (booking.status !== 'completed') {
+            return sendError(res, 400, 'You can only review your driver after the booking is completed.');
+        }
+        if (booking.driverReviewed) {
+            return sendError(res, 409, 'You already submitted a review for this driver.');
+        }
+
+        const rating = Number(req.body?.rating);
+        const comment = String(req.body?.comment || '').trim();
+        const tagsRaw = req.body?.tags;
+        const tags = Array.isArray(tagsRaw)
+            ? tagsRaw.filter((t) => typeof t === 'string').map((t) => t.trim()).filter(Boolean)
+            : [];
+
+        if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+            return sendError(res, 400, 'Rating must be between 1 and 5.');
+        }
+        if (comment.length < 10) {
+            return sendError(res, 400, 'Comment must be at least 10 characters.');
+        }
+
+        const review = await DriverReview.create({
+            driver: booking.assignedDriver,
+            serviceProvider: booking.owner,
+            customer: userId,
+            booking: booking._id,
+            rating,
+            comment,
+            tags
+        });
+
+        await Booking.updateOne({ _id: booking._id }, { $set: { driverReviewed: true } });
+
+        return sendSuccess(res, 201, 'Driver review submitted', {
+            review: {
+                id: String(review._id),
+                rating: review.rating,
+                comment: review.comment,
+                tags: review.tags,
+                createdAt: review.createdAt
+            }
+        });
+    } catch (error) {
+        if (error && error.code === 11000) {
+            return sendError(res, 409, 'You already submitted a review for this driver.');
+        }
+        return sendError(res, 500, 'Failed to submit driver review', error);
     }
 };
 

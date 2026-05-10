@@ -6,7 +6,8 @@ const {
     Booking,
     DamageReport,
     Review,
-    ProviderReview
+    ProviderReview,
+    Driver
 } = require('../../models');
 const { sendSuccess, sendError, asyncHandler } = require('../../services/responseService');
 
@@ -238,16 +239,44 @@ exports.getAdminPendingRequests = asyncHandler(async (req, res) => {
             : null
     }));
 
+    const pendingDrivers = await Driver.find({ approvalStatus: 'pending' })
+        .populate('owner', 'companyName ownerName email phone')
+        .sort({ createdAt: -1 })
+        .limit(200)
+        .lean();
+
+    const driverRequests = pendingDrivers.map((d) => ({
+        _id: d._id,
+        firstName: d.firstName,
+        lastName: d.lastName,
+        phone: d.phone,
+        email: d.email,
+        licenseNumber: d.licenseNumber,
+        licenseExpiry: d.licenseExpiry,
+        photo: d.photo,
+        status: d.status,
+        serviceProviderId: d.owner
+            ? {
+                companyName: d.owner.companyName,
+                email: d.owner.email,
+                ownerName: d.owner.ownerName
+            }
+            : null
+    }));
+
     const totalVehicle = vehicleRequests.length;
     const totalShowroom = showroomRequests.length;
+    const totalDriver = driverRequests.length;
 
     sendSuccess(res, 200, 'Pending requests retrieved', {
         showroomRequests,
         vehicleRequests,
+        driverRequests,
         statistics: {
             totalShowroom,
             totalVehicle,
-            total: totalShowroom + totalVehicle
+            totalDriver,
+            total: totalShowroom + totalVehicle + totalDriver
         }
     });
 });

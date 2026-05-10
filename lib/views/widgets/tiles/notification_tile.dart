@@ -28,7 +28,7 @@ class NotificationTile extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Colors.white,
-            border: Border.all(color: const Color(0xFFEEF1F6)),
+            border: Border.all(color: AppColors.outline.withValues(alpha: 0.85)),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(

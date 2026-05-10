@@ -8,6 +8,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../controllers/booking_controller.dart';
 import '../../../models/booking_model.dart';
+import '../../widgets/booking_driver_summary.dart';
 import '../../widgets/buttons/primary_button.dart';
 
 class BookingDoneScreen extends StatelessWidget {
@@ -32,96 +33,105 @@ class BookingDoneScreen extends StatelessWidget {
                   icon: const Icon(Icons.close, color: AppColors.textPrimary),
                 ),
               ),
-              const Spacer(),
-              Center(
-                child: Container(
-                  width: 130,
-                  height: 130,
-                  decoration: BoxDecoration(
-                    gradient: AppColors.headerGradient,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.35),
-                        blurRadius: 28,
-                        offset: const Offset(0, 12),
-                      ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.check_rounded,
-                      color: Colors.white, size: 70),
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Center(
-                child: Text(
-                  'Booking Confirmed!',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    'Your reservation #${booking.bookingNumber} is locked in. '
-                    'See you on ${AppFormat.date(booking.startDate)}.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textMuted,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              _SummaryCard(booking: booking),
-              const SizedBox(height: 16),
-              if (!booking.isChauffeurRental)
-                _AiInspectionPromo(
-                  onTap: () => Get.toNamed(
-                    AppRoutes.aiInspectionIntro,
-                    arguments: {
-                      'mode': 'pre_rental',
-                      'bookingId': booking.id,
-                    },
-                  ),
-                ),
-              if (booking.isChauffeurRental)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+              Expanded(
+                child: SingleChildScrollView(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'With-driver rental: you can start the ride without a pre-rental AI scan.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textMuted.withValues(alpha: 0.95),
-                          height: 1.4,
+                      const SizedBox(height: 8),
+                      Center(
+                        child: Container(
+                          width: 130,
+                          height: 130,
+                          decoration: BoxDecoration(
+                            gradient: AppColors.headerGradient,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primary.withValues(alpha: 0.35),
+                                blurRadius: 28,
+                                offset: const Offset(0, 12),
+                              ),
+                            ],
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.check_rounded,
+                              color: Colors.white, size: 70),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Payment is collected after your trip: open My Bookings when you finish, '
-                        'then pay by card or cash to your host.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textMuted.withValues(alpha: 0.95),
-                          height: 1.4,
+                      const SizedBox(height: 24),
+                      const Center(
+                        child: Text(
+                          'Booking Confirmed!',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Text(
+                            'Your reservation #${booking.bookingNumber} is locked in. '
+                            'See you on ${AppFormat.date(booking.startDate)}.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textMuted,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      _SummaryCard(booking: booking),
+                      const SizedBox(height: 16),
+                      if (!booking.isChauffeurRental)
+                        _AiInspectionPromo(
+                          onTap: () => Get.toNamed(
+                            AppRoutes.aiInspectionIntro,
+                            arguments: {
+                              'mode': 'pre_rental',
+                              'bookingId': booking.id,
+                            },
+                          ),
+                        ),
+                      if (booking.isChauffeurRental)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Column(
+                            children: [
+                              Text(
+                                'With-driver rental: you can start the ride without a pre-rental AI scan.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textMuted.withValues(alpha: 0.95),
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Payment is collected after your trip: open My Bookings when you finish, '
+                                'then pay by card or cash to your host.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textMuted.withValues(alpha: 0.95),
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 16),
                     ],
                   ),
                 ),
-              const Spacer(),
+              ),
               PrimaryButton(
                 label: booking.isChauffeurRental
                     ? 'Start ride (no AI scan)'
@@ -189,6 +199,25 @@ class _SummaryCard extends StatelessWidget {
           _row('Pickup', AppFormat.date(booking.startDate)),
           const SizedBox(height: 8),
           _row('Return', AppFormat.date(booking.endDate)),
+          if (booking.isChauffeurRental && booking.assignedDriver != null) ...[
+            const Divider(height: 20),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Your driver',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            BookingDriverSummary(
+              driver: booking.assignedDriver!,
+              dense: true,
+            ),
+          ],
           const Divider(height: 24),
           _row('Total paid', AppFormat.money(booking.totalAmount), bold: true),
         ],

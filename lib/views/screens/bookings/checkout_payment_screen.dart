@@ -13,6 +13,7 @@ import '../../../models/booking_model.dart';
 import '../../../repositories/payment_repository.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/headers/blue_header.dart';
+import '../../widgets/booking_driver_summary.dart';
 import '../../widgets/cards/car_card.dart';
 
 /// Stripe Payment Sheet after `POST /api/users/bookings` returns a [paymentId].
@@ -223,6 +224,22 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                     ),
                   ],
                 ),
+                if (b.isChauffeurRental && b.assignedDriver != null) ...[
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Your driver',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  BookingDriverSummary(
+                    driver: b.assignedDriver!,
+                    dense: true,
+                  ),
+                ],
                 const SizedBox(height: 20),
                 const Text(
                   'Total due',

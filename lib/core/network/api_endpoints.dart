@@ -44,7 +44,17 @@ class ApiEndpoints {
       '/api/users/bookings/$id/pre-inspection';
   static String finishReturnInspection(String id) =>
       '/api/users/bookings/$id/finish-return';
+  static String submitDriverReview(String id) =>
+      '/api/users/bookings/$id/driver-review';
   static const String checkAvailability = '/api/bookings/check-availability';
+
+  // Showroom (public marketplace) — drivers, analytics, reviews
+  static String showroomDrivers(String ownerId) =>
+      '/api/marketplace/showrooms/$ownerId/drivers';
+  static String showroomAnalytics(String ownerId) =>
+      '/api/marketplace/showrooms/$ownerId/analytics';
+  static String showroomReviews(String ownerId) =>
+      '/api/marketplace/showrooms/$ownerId/reviews';
 
   /// Stripe PaymentIntent — server creates intent; client confirms via Payment Sheet.
   static String paymentCreateIntent(String paymentId) =>

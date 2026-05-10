@@ -1,3 +1,4 @@
+import 'driver_model.dart';
 import 'enums.dart';
 
 /// Booking (mirrors backend `Booking.js` for forward-compatibility).
@@ -40,6 +41,12 @@ class BookingModel {
   /// Pending cash settlement (manual gateway); host must confirm receipt.
   final bool pendingCashSettlement;
 
+  /// Populated chauffeur driver (only for `rentalType == 'chauffeur'`).
+  final DriverModel? assignedDriver;
+
+  /// True after the customer submitted a DriverReview for this booking.
+  final bool driverReviewed;
+
   const BookingModel({
     required this.id,
     required this.bookingNumber,
@@ -63,6 +70,8 @@ class BookingModel {
     this.ownerAcceptsCash = false,
     this.pendingStripePaymentId,
     this.pendingCashSettlement = false,
+    this.assignedDriver,
+    this.driverReviewed = false,
   });
 
   int get totalDays {
@@ -72,6 +81,10 @@ class BookingModel {
 
   /// Chauffeur / with-driver bookings skip mandatory pre-rental AI inspection.
   bool get isChauffeurRental => rentalType == 'chauffeur';
+
+  /// Customer can rate the driver: completed chauffeur with assignment, not yet rated.
+  bool get canRateDriver =>
+      isChauffeurRental && status == BookingStatus.completed && assignedDriver != null && !driverReviewed;
 
   bool get isUpcoming =>
       status == BookingStatus.pending || status == BookingStatus.confirmed;
@@ -124,6 +137,8 @@ class BookingModel {
     bool? ownerAcceptsCash,
     String? pendingStripePaymentId,
     bool? pendingCashSettlement,
+    DriverModel? assignedDriver,
+    bool? driverReviewed,
   }) =>
       BookingModel(
         id: id,
@@ -150,6 +165,8 @@ class BookingModel {
             pendingStripePaymentId ?? this.pendingStripePaymentId,
         pendingCashSettlement:
             pendingCashSettlement ?? this.pendingCashSettlement,
+        assignedDriver: assignedDriver ?? this.assignedDriver,
+        driverReviewed: driverReviewed ?? this.driverReviewed,
       );
 
   factory BookingModel.fromMap(Map<String, dynamic> map) => BookingModel(
@@ -249,6 +266,15 @@ class BookingModel {
         (pricing['serviceFee'] as num?) ??
         0;
 
+    DriverModel? assignedDriver;
+    final ad = map['assignedDriver'];
+    if (ad is Map) {
+      final adMap = Map<String, dynamic>.from(ad);
+      if ((adMap['firstName'] as String?)?.trim().isNotEmpty == true) {
+        assignedDriver = DriverModel.fromBackend(adMap);
+      }
+    }
+
     String? pendingStripePaymentId;
     var pendingCashSettlement = false;
     final psp = map['pendingStripePayment'];
@@ -296,6 +322,8 @@ class BookingModel {
       ownerAcceptsCash: ownerAcceptsCash,
       pendingStripePaymentId: pendingStripePaymentId,
       pendingCashSettlement: pendingCashSettlement,
+      assignedDriver: assignedDriver,
+      driverReviewed: map['driverReviewed'] == true,
     );
   }
 }

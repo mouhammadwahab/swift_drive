@@ -18,7 +18,7 @@ class ChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final align = fromMe ? CrossAxisAlignment.end : CrossAxisAlignment.start;
-    final bg = fromMe ? AppColors.primary : const Color(0xFFF1F4F9);
+    final bg = fromMe ? AppColors.primary : AppColors.surfaceVariant;
     final fg = fromMe ? Colors.white : AppColors.textPrimary;
     final radius = fromMe
         ? const BorderRadius.only(
@@ -98,7 +98,7 @@ class ChatImageBubble extends StatelessWidget {
                         imageUrl,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => Container(
-                          color: const Color(0xFFF1F4F9),
+                          color: AppColors.surfaceVariant,
                           alignment: Alignment.center,
                           child: const Icon(Icons.image, color: AppColors.primary),
                         ),

@@ -132,7 +132,7 @@ class _NotificationCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFFEEF1F6)),
+            border: Border.all(color: AppColors.outline.withValues(alpha: 0.85)),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(

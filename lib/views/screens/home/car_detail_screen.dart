@@ -4,7 +4,6 @@ import 'package:get/get.dart';
 
 import '../../../config/routes/app_routes.dart';
 import '../../../config/theme/app_colors.dart';
-import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/formatters.dart';
@@ -102,7 +101,9 @@ class _CarDetailScreenState extends State<CarDetailScreen>
   @override
   Widget build(BuildContext context) {
     final car = widget.car;
-    final thumbs = _thumbnails();
+    final allImages = _allImageUrls();
+    final thumbs = allImages.take(5).toList();
+    final heroOverflow = (allImages.length - thumbs.length).clamp(0, 999);
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
@@ -136,6 +137,7 @@ class _CarDetailScreenState extends State<CarDetailScreen>
             bottom: _CarHeroPanel(
               car: car,
               thumbs: thumbs,
+              heroOverflowCount: heroOverflow,
               selectedIndex: _selectedThumb,
               onThumbTap: (i) => setState(() => _selectedThumb = i),
             ),
@@ -222,7 +224,7 @@ class _CarDetailScreenState extends State<CarDetailScreen>
                   onMessage: _messageDealer,
                   onCall: _callDealer,
                 ),
-                _GalleryTab(images: thumbs),
+                _GalleryTab(images: allImages),
                 _ReviewTab(car: car),
               ],
             ),
@@ -275,41 +277,40 @@ class _CarDetailScreenState extends State<CarDetailScreen>
     );
   }
 
-  List<String> _thumbnails() {
+  /// Ordered unique image URLs (primary first). No asset placeholders — only
+  /// real listing photos so the hero strip and gallery never show filler tiles.
+  List<String> _allImageUrls() {
     final list = <String>[];
-    if (widget.car.primaryImage.isNotEmpty) list.add(widget.car.primaryImage);
+    if (widget.car.primaryImage.isNotEmpty) {
+      list.add(widget.car.primaryImage);
+    }
     for (final img in widget.car.images) {
       if (img.url != widget.car.primaryImage && img.url.isNotEmpty) {
         list.add(img.url);
       }
     }
-    if (list.length < 5) {
-      for (final p in AppAssets.carPlaceholders) {
-        if (!list.contains(p)) list.add(p);
-        if (list.length >= 5) break;
-      }
-    }
-    return list.take(5).toList();
+    return list;
   }
 }
 
 class _CarHeroPanel extends StatelessWidget {
   final CarModel car;
   final List<String> thumbs;
+  /// Additional listing photos beyond [thumbs] (hero shows at most 5); show "+N" on last thumb.
+  final int heroOverflowCount;
   final int selectedIndex;
   final ValueChanged<int> onThumbTap;
   const _CarHeroPanel({
     required this.car,
     required this.thumbs,
+    required this.heroOverflowCount,
     required this.selectedIndex,
     required this.onThumbTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final totalRealImages =
-        (car.primaryImage.isNotEmpty ? 1 : 0) + car.images.where((e) => e.url.isNotEmpty).length;
-    final extra = (totalRealImages - thumbs.length).clamp(0, 999);
+    final extra = heroOverflowCount;
     final hero = thumbs.isNotEmpty
         ? thumbs[selectedIndex.clamp(0, thumbs.length - 1)]
         : car.primaryImage;
@@ -333,57 +334,58 @@ class _CarHeroPanel extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: Container(
-                color: const Color(0xFFF7F9FC),
+                color: AppColors.surfaceVariant,
                 child: _carImage(hero),
               ),
             ),
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 56,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: thumbs.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final last = i == thumbs.length - 1;
-                final selected = i == selectedIndex;
-                return GestureDetector(
-                  onTap: () => onThumbTap(i),
-                  child: Container(
-                    width: 64,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF7F9FC),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: selected ? AppColors.primary : Colors.transparent,
-                        width: 2,
+          if (thumbs.length > 1)
+            SizedBox(
+              height: 56,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: thumbs.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, i) {
+                  final last = i == thumbs.length - 1;
+                  final selected = i == selectedIndex;
+                  return GestureDetector(
+                    onTap: () => onThumbTap(i),
+                    child: Container(
+                      width: 64,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: selected ? AppColors.primary : Colors.transparent,
+                          width: 2,
+                        ),
                       ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        _carImage(thumbs[i]),
-                        if (last && extra > 0)
-                          Container(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '+$extra',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _carImage(thumbs[i]),
+                          if (last && extra > 0)
+                            Container(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              alignment: Alignment.center,
+                              child: Text(
+                                '+$extra',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -393,11 +395,11 @@ class _CarHeroPanel extends StatelessWidget {
 Widget _carImage(String url) {
   if (url.isEmpty) {
     return Container(
-      color: const Color(0xFFF7F9FC),
+      color: AppColors.surfaceVariant,
       alignment: Alignment.center,
       child: const Icon(
         Icons.directions_car_filled_outlined,
-        color: Color(0xFFB7C0CC),
+        color: AppColors.textHint,
       ),
     );
   }
@@ -406,11 +408,11 @@ Widget _carImage(String url) {
       imageUrl: url,
       fit: BoxFit.contain,
       errorWidget: (_, __, ___) => Container(
-        color: const Color(0xFFF7F9FC),
+        color: AppColors.surfaceVariant,
         alignment: Alignment.center,
         child: const Icon(
           Icons.directions_car_filled_outlined,
-          color: Color(0xFFB7C0CC),
+          color: AppColors.textHint,
         ),
       ),
     );
@@ -419,11 +421,11 @@ Widget _carImage(String url) {
     url,
     fit: BoxFit.contain,
     errorBuilder: (_, __, ___) => Container(
-      color: const Color(0xFFF7F9FC),
+      color: AppColors.surfaceVariant,
       alignment: Alignment.center,
       child: const Icon(
         Icons.directions_car_filled_outlined,
-        color: Color(0xFFB7C0CC),
+        color: AppColors.textHint,
       ),
     ),
   );
@@ -613,7 +615,7 @@ class _SpecGrid extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFFF7F9FC),
+            color: AppColors.surfaceVariant,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
@@ -661,6 +663,18 @@ class _GalleryTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pad = AppSizes.pagePadding;
+    if (images.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.all(pad),
+          child: Text(
+            'No photos for this listing yet.',
+            style: TextStyle(color: AppColors.textMuted, fontSize: 14),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
     return GridView.builder(
       padding: EdgeInsets.all(pad),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -669,13 +683,13 @@ class _GalleryTab extends StatelessWidget {
         mainAxisSpacing: 12,
         childAspectRatio: 4 / 3,
       ),
-      itemCount: images.length < 4 ? 4 : images.length,
+      itemCount: images.length,
       itemBuilder: (context, i) {
-        final url = i < images.length ? images[i] : '';
+        final url = images[i];
         return ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: Container(
-            color: const Color(0xFFF7F9FC),
+            color: AppColors.surfaceVariant,
             child: _carImage(url),
           ),
         );
@@ -780,7 +794,7 @@ class _ReviewCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFEEF1F6)),
+        border: Border.all(color: AppColors.outline.withValues(alpha: 0.85)),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(

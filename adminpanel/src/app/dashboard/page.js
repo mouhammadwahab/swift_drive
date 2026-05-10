@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { AdminShell } from '@/components/AdminShell';
+import { SalesAnalyticsSection } from '@/components/SalesAnalyticsSection';
 
 const apiHeaders = () => {
   const token = typeof window !== 'undefined' ? (sessionStorage.getItem('token') || sessionStorage.getItem('authToken')) : null;
@@ -18,27 +20,6 @@ const formatCurrency = (value) =>
     maximumFractionDigits: 0,
   }).format(value || 0);
 
-const getChartMax = (series, key) => {
-  const values = series.map((item) => Number(item[key] || 0));
-  return Math.max(1, ...values);
-};
-
-const createLinePath = (series, key, width, height, padding = 16) => {
-  if (!series.length) return '';
-
-  const maxValue = getChartMax(series, key);
-  const stepX = series.length === 1 ? 0 : (width - padding * 2) / (series.length - 1);
-
-  return series
-    .map((item, index) => {
-      const x = padding + stepX * index;
-      const value = Number(item[key] || 0);
-      const y = height - padding - (value / maxValue) * (height - padding * 2);
-      return `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`;
-    })
-    .join(' ');
-};
-
 export default function DashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -46,8 +27,10 @@ export default function DashboardPage() {
   const [stats, setStats] = useState({
     pendingRequests: 0,
     pendingVehicleRequests: 0,
+    pendingDriverRequests: 0,
     pendingShowroomVerifications: 0,
     pendingVehicles: 0,
+    pendingDrivers: 0,
     approvedVehicles: 0,
     totalCustomers: 0,
     activeCustomers: 0,
@@ -60,12 +43,10 @@ export default function DashboardPage() {
       cancelled: 0,
       overdue: 0,
     },
-    bookingSeries: [],
     recentBookings: [],
     totalDamageReports: 0,
   });
   const [deletingBookingId, setDeletingBookingId] = useState(null);
-  const [platformSales, setPlatformSales] = useState({ summary: null, series: [] });
 
   const loadOverview = useCallback(async () => {
     const headers = apiHeaders();
@@ -78,16 +59,14 @@ export default function DashboardPage() {
       setLoading(true);
       setError('');
 
-      const [overviewRes, damageCountRes, salesOverviewRes] = await Promise.all([
+      const [overviewRes, damageCountRes] = await Promise.all([
         fetch('/api/admin/dashboard/overview', { headers, cache: 'no-store' }),
         fetch('/api/admin/damage-reports?limit=1', { headers, cache: 'no-store' }),
-        fetch('/api/admin/analytics/sales/overview?groupBy=month', { headers, cache: 'no-store' }),
       ]);
 
-      const [overviewJson, damageJson, salesJson] = await Promise.all([
+      const [overviewJson, damageJson] = await Promise.all([
         overviewRes.json(),
         damageCountRes.json(),
-        salesOverviewRes.json().catch(() => ({})),
       ]);
 
       if (!overviewRes.ok) {
@@ -104,28 +83,20 @@ export default function DashboardPage() {
       setStats({
         pendingRequests: overview.pendingRequests || 0,
         pendingVehicleRequests: overview.pendingVehicleRequests || 0,
+        pendingDriverRequests: overview.pendingDriverRequests || 0,
         pendingShowroomVerifications: overview.pendingShowroomVerifications || 0,
         pendingVehicles: overview.pendingVehicles || 0,
+        pendingDrivers: overview.pendingDrivers || 0,
         approvedVehicles: overview.approvedVehicles || 0,
         totalCustomers: overview.totalCustomers || 0,
         activeCustomers: overview.activeCustomers || 0,
         totalBookings: overview.totalBookings || 0,
         bookingStatusCounts: overview.bookingStatusCounts || {},
-        bookingSeries: overview.bookingSeries || [],
         recentBookings: overview.recentBookings || [],
         totalDamageReports: damageCountRes.ok
           ? damageJson.data?.pagination?.totalItems || 0
           : 0,
       });
-
-      if (salesOverviewRes.ok && salesJson.success && salesJson.data) {
-        setPlatformSales({
-          summary: salesJson.data.summary || null,
-          series: Array.isArray(salesJson.data.series) ? salesJson.data.series : [],
-        });
-      } else {
-        setPlatformSales({ summary: null, series: [] });
-      }
     } catch (err) {
       setError(err.message || 'Failed to load dashboard');
     } finally {
@@ -155,12 +126,12 @@ export default function DashboardPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        window.alert(json.message || json.error || 'Delete failed');
+        toast.error(json.message || json.error || 'Delete failed');
         return;
       }
       await loadOverview();
     } catch (e) {
-      window.alert(e.message || 'Delete failed');
+      toast.error(e.message || 'Delete failed');
     } finally {
       setDeletingBookingId(null);
     }
@@ -171,8 +142,9 @@ export default function DashboardPage() {
       label: 'Pending Requests',
       value: stats.pendingRequests,
       accent: 'linear-gradient(135deg, #f59e0b, #f97316)',
-      description: `${formatCompactNumber(stats.pendingShowroomVerifications)} showroom · ${formatCompactNumber(stats.pendingVehicleRequests)} vehicle listing`,
+      description: `${formatCompactNumber(stats.pendingShowroomVerifications)} showroom · ${formatCompactNumber(stats.pendingVehicleRequests)} vehicle · ${formatCompactNumber(stats.pendingDriverRequests)} driver`,
     },
+    { label: 'Pending Driver Approvals', value: stats.pendingDrivers, accent: 'linear-gradient(135deg, #0d9488, #14b8a6)', description: null },
     { label: 'Pending Vehicle Approvals', value: stats.pendingVehicles, accent: 'linear-gradient(135deg, #2563eb, #0ea5e9)', description: null },
     { label: 'Approved Vehicles', value: stats.approvedVehicles, accent: 'linear-gradient(135deg, #059669, #10b981)', description: null },
     { label: 'Total Bookings', value: stats.totalBookings, accent: 'linear-gradient(135deg, #7c3aed, #a855f7)', description: null },
@@ -185,15 +157,6 @@ export default function DashboardPage() {
     { label: 'Damage Reports', value: stats.totalDamageReports, accent: 'linear-gradient(135deg, #be123c, #f43f5e)', description: null },
   ];
 
-  const bookingSeries = stats.bookingSeries;
-  const linePath = createLinePath(bookingSeries, 'count', 720, 280);
-  const revenuePath = createLinePath(bookingSeries, 'revenue', 720, 280);
-  const bookingMax = getChartMax(bookingSeries, 'count');
-
-  const salesSeries = platformSales.series || [];
-  const salesRevenuePath = createLinePath(salesSeries, 'rentalRevenue', 720, 220);
-  const salesGrossPath = createLinePath(salesSeries, 'grossCollected', 720, 220);
-  const salesRevMax = getChartMax(salesSeries, 'rentalRevenue');
   const statusItems = [
     { key: 'pending', label: 'Pending', color: '#f59e0b' },
     { key: 'confirmed', label: 'Confirmed', color: '#0ea5e9' },
@@ -245,109 +208,9 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {platformSales.summary ? (
-        <section className="dashboard-panel dashboard-panel-wide" style={{ marginBottom: '1.5rem' }}>
-          <div className="panel-heading">
-            <div>
-              <h2>Platform sales (Stripe-settled)</h2>
-              <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: '#64748b' }}>
-                Completed payment records in the selected range (default ~30 days, grouped by month).
-              </p>
-            </div>
-          </div>
-          <div className="hero-metrics hero-metrics-only" style={{ marginTop: '0.5rem' }}>
-            <div>
-              <span>Payments</span>
-              <strong>{formatCompactNumber(platformSales.summary.paymentsCount)}</strong>
-            </div>
-            <div>
-              <span>Rental revenue</span>
-              <strong>{formatCurrency(platformSales.summary.rentalRevenue)}</strong>
-            </div>
-            <div>
-              <span>Gross collected</span>
-              <strong>{formatCurrency(platformSales.summary.grossCollected)}</strong>
-            </div>
-          </div>
-          {salesSeries.length ? (
-            <div className="chart-wrap" style={{ marginTop: '1rem' }}>
-              <svg viewBox="0 0 720 220" className="chart-svg" role="img" aria-label="Platform sales trend">
-                <path d={salesRevenuePath} fill="none" stroke="#0ea5e9" strokeWidth="3" strokeLinecap="round" />
-                <path d={salesGrossPath} fill="none" stroke="#10b981" strokeWidth="3" strokeLinecap="round" opacity="0.85" />
-                {salesSeries.map((item, index) => {
-                  const stepX = salesSeries.length === 1 ? 0 : (688 / (salesSeries.length - 1));
-                  const x = 16 + stepX * index;
-                  const y = 220 - 16 - (Number(item.rentalRevenue || 0) / salesRevMax) * (220 - 32);
-                  return <circle key={`s-${index}`} cx={x} cy={y} r="4" fill="#0ea5e9" />;
-                })}
-              </svg>
-              <div className="chart-legend">
-                <span><i className="legend-bookings" style={{ background: '#0ea5e9' }} /> Rental revenue</span>
-                <span><i className="legend-revenue" /> Gross collected</span>
-              </div>
-            </div>
-          ) : (
-            <div className="empty-state" style={{ marginTop: '0.75rem' }}>No completed payments in this range yet.</div>
-          )}
-        </section>
-      ) : null}
+      <SalesAnalyticsSection />
 
       <div className="dashboard-panels">
-        <section className="dashboard-panel dashboard-panel-wide">
-          <div className="panel-heading">
-            <div>
-              <h2>Bookings Trend</h2>
-            </div>
-          </div>
-
-          {bookingSeries.length ? (
-            <div className="chart-wrap">
-              <svg viewBox="0 0 720 280" className="chart-svg" role="img" aria-label="Bookings trend chart">
-                {[0, 1, 2, 3, 4].map((row) => (
-                  <line
-                    key={row}
-                    x1="16"
-                    y1={24 + row * 56}
-                    x2="704"
-                    y2={24 + row * 56}
-                    stroke="rgba(148, 163, 184, 0.18)"
-                    strokeDasharray="4 4"
-                  />
-                ))}
-                <path d={linePath} fill="none" stroke="#2563eb" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-                <path d={revenuePath} fill="none" stroke="#10b981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
-                {bookingSeries.map((item, index) => {
-                  const stepX = bookingSeries.length === 1 ? 0 : (688 / (bookingSeries.length - 1));
-                  const x = 16 + stepX * index;
-                  const y = 280 - 16 - (Number(item.count || 0) / bookingMax) * (280 - 32);
-                  const pointKey = item.label || item.date || index;
-                  return <circle key={`${pointKey}-${index}`} cx={x} cy={y} r="4.5" fill="#2563eb" />;
-                })}
-              </svg>
-
-              <div className="chart-legend">
-                <span><i className="legend-bookings" /> Bookings</span>
-                <span><i className="legend-revenue" /> Revenue</span>
-              </div>
-
-              <div className="chart-labels">
-                {bookingSeries.map((item, index) => {
-                  const label = item.label || item.date || '—';
-                  return (
-                    <div key={`period-${index}`}>
-                      <strong>{label}</strong>
-                      <span>{formatCompactNumber(item.count)} bookings</span>
-                      <small>{formatCurrency(item.revenue)}</small>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="empty-state">No booking history yet.</div>
-          )}
-        </section>
-
         <section className="dashboard-panel">
           <div className="panel-heading">
             <div>
@@ -383,7 +246,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="request-split request-split-two">
+          <div className="request-split request-split-three">
             <div>
               <span>Showrooms</span>
               <strong>{formatCompactNumber(stats.pendingShowroomVerifications)}</strong>
@@ -391,6 +254,10 @@ export default function DashboardPage() {
             <div>
               <span>Vehicle listings</span>
               <strong>{formatCompactNumber(stats.pendingVehicleRequests)}</strong>
+            </div>
+            <div>
+              <span>Drivers</span>
+              <strong>{formatCompactNumber(stats.pendingDriverRequests)}</strong>
             </div>
           </div>
 
@@ -407,12 +274,22 @@ export default function DashboardPage() {
                 width: `${stats.pendingRequests ? (stats.pendingVehicleRequests / stats.pendingRequests) * 100 : 0}%`,
               }}
             />
+            <div
+              className="stacked-bar-segment stacked-bar-driver"
+              style={{
+                width: `${stats.pendingRequests ? (stats.pendingDriverRequests / stats.pendingRequests) * 100 : 0}%`,
+              }}
+            />
           </div>
 
-          <div className="mini-metrics">
+          <div className="mini-metrics mini-metrics-three">
             <div>
               <span>Vehicle approvals pending</span>
               <strong>{formatCompactNumber(stats.pendingVehicles)}</strong>
+            </div>
+            <div>
+              <span>Driver approvals pending</span>
+              <strong>{formatCompactNumber(stats.pendingDrivers)}</strong>
             </div>
             <div>
               <span>App users active</span>
@@ -541,6 +418,7 @@ export default function DashboardPage() {
           box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
           border: 1px solid rgba(226, 232, 240, 0.9);
           min-height: 150px;
+          min-width: 0;
         }
 
         .dashboard-card-accent {
@@ -604,81 +482,17 @@ export default function DashboardPage() {
           justify-content: space-between;
           gap: 12px;
           margin-bottom: 14px;
+          min-width: 0;
+        }
+
+        .panel-heading > div {
+          min-width: 0;
         }
 
         .panel-heading p {
           color: #64748b;
           line-height: 1.6;
           margin: 0;
-        }
-
-        .chart-wrap {
-          background: linear-gradient(180deg, rgba(248, 250, 252, 0.96), rgba(241, 245, 249, 0.92));
-          border-radius: 20px;
-          padding: 18px;
-          border: 1px solid rgba(226, 232, 240, 0.9);
-        }
-
-        .chart-svg {
-          width: 100%;
-          height: auto;
-          display: block;
-        }
-
-        .chart-legend {
-          display: flex;
-          gap: 20px;
-          margin-top: 14px;
-          color: #475569;
-          font-weight: 600;
-          flex-wrap: wrap;
-        }
-
-        .chart-legend span {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-        }
-
-        .chart-legend i {
-          display: inline-block;
-          width: 12px;
-          height: 12px;
-          border-radius: 999px;
-        }
-
-        .legend-bookings {
-          background: #2563eb;
-        }
-
-        .legend-revenue {
-          background: #10b981;
-        }
-
-        .chart-labels {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-          gap: 12px;
-          margin-top: 16px;
-        }
-
-        .chart-labels div {
-          border-radius: 16px;
-          background: white;
-          border: 1px solid rgba(226, 232, 240, 0.9);
-          padding: 12px;
-        }
-
-        .chart-labels strong {
-          display: block;
-          color: #0f172a;
-        }
-
-        .chart-labels span,
-        .chart-labels small {
-          display: block;
-          color: #64748b;
-          margin-top: 4px;
         }
 
         .status-list {
@@ -688,11 +502,17 @@ export default function DashboardPage() {
 
         .status-row-top {
           display: grid;
-          grid-template-columns: auto 1fr auto;
+          grid-template-columns: auto minmax(0, 1fr) auto;
           gap: 10px;
           align-items: center;
           margin-bottom: 10px;
           color: #0f172a;
+        }
+
+        .status-row-top strong {
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         .status-dot {
@@ -721,8 +541,14 @@ export default function DashboardPage() {
           margin-bottom: 14px;
         }
 
-        .request-split-two {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+        .request-split-three {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        @media (max-width: 900px) {
+          .request-split-three {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
         }
 
         .request-split div,
@@ -766,13 +592,21 @@ export default function DashboardPage() {
         }
 
         .stacked-bar-vehicle {
-          background: linear-gradient(135deg, #2563eb, #0ea5e9);
+          background: linear-gradient(135deg, #2563eb, #1d4ed8);
+        }
+
+        .stacked-bar-driver {
+          background: linear-gradient(135deg, #0d9488, #2dd4bf);
         }
 
         .mini-metrics {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 12px;
+        }
+
+        .mini-metrics-three {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
         }
 
         .recent-bookings {
@@ -789,6 +623,11 @@ export default function DashboardPage() {
           border-radius: 18px;
           background: #f8fafc;
           border: 1px solid #e2e8f0;
+          min-width: 0;
+        }
+
+        .recent-booking-card > * {
+          min-width: 0;
         }
 
         .recent-booking-delete {

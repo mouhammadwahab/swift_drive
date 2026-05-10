@@ -10,7 +10,8 @@ const {
     submitCustomerPreInspection,
     confirmPickupAfterPreRental,
     finishReturnInspection,
-    createVehicleReviewForBooking
+    createVehicleReviewForBooking,
+    submitDriverReview
 } = require('../controllers/userBooking.controller');
 const { protect, authorize } = require('../middlewares/auth');
 const { uploadInspectionImages, handleUploadError } = require('../middlewares/upload');
@@ -49,6 +50,7 @@ router.get('/:id', protect, authorize('customer'), getBookingById);
 router.patch('/:id/confirm-pickup', protect, authorize('customer'), confirmPickupAfterPreRental);
 router.patch('/:id/finish-return', protect, authorize('customer'), finishReturnInspection);
 router.post('/:id/review', protect, authorize('customer'), createVehicleReviewForBooking);
+router.post('/:id/driver-review', protect, authorize('customer'), submitDriverReview);
 
 // Cancel booking
 router.put('/:id/cancel', protect, authorize('customer'), cancelBooking);

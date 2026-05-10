@@ -166,7 +166,7 @@ class _OrDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+        Expanded(child: Divider(color: AppColors.outline)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
@@ -174,7 +174,7 @@ class _OrDivider extends StatelessWidget {
             style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
           ),
         ),
-        const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+        Expanded(child: Divider(color: AppColors.outline)),
       ],
     );
   }
@@ -193,7 +193,7 @@ class _GoogleButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: AppColors.textPrimary,
-          side: const BorderSide(color: Color(0xFFE5E7EB)),
+          side: BorderSide(color: AppColors.outline),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

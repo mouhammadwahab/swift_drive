@@ -62,6 +62,17 @@ const bookingSchema = new mongoose.Schema({
         default: 'self',
         index: true
     },
+    /** Owner-managed driver assigned to a chauffeur booking. */
+    assignedDriver: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Driver',
+        index: true
+    },
+    /** True after the customer submits a DriverReview for this booking. */
+    driverReviewed: {
+        type: Boolean,
+        default: false
+    },
     // Pricing breakdown (embedded)
     pricing: {
         dailyRate: { type: Number, required: true },

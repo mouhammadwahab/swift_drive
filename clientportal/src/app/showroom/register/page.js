@@ -159,7 +159,7 @@ export default function ShowroomRegisterPage() {
               <p className="mt-1 text-xs text-rose-400">{fieldErrors.companyName}</p>
             ) : null}
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <input
                 name="firstName"
@@ -236,7 +236,7 @@ export default function ShowroomRegisterPage() {
             />
             {fieldErrors.street ? <p className="mt-1 text-xs text-rose-400">{fieldErrors.street}</p> : null}
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <input
                 name="city"
@@ -260,7 +260,7 @@ export default function ShowroomRegisterPage() {
             </div>
           </div>
           <p className="text-xs text-slate-500 -mt-1">Country: {form.country}</p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <input
                 name="businessLicenseNumber"

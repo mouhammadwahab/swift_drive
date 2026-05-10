@@ -51,7 +51,7 @@ class FigmaCarCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(AppSizes.radiusXl),
-          border: Border.all(color: const Color(0xFFEEF1F6)),
+          border: Border.all(color: AppColors.outline.withValues(alpha: 0.85)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.04),
@@ -132,7 +132,7 @@ class FigmaCarCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                const Divider(height: 1, color: Color(0xFFEEF1F6)),
+                Divider(height: 1, color: AppColors.outline.withValues(alpha: 0.85)),
                 const SizedBox(height: 12),
                 _features(context),
                 if (actions.isNotEmpty) ...[
@@ -163,7 +163,7 @@ class FigmaCarCard extends StatelessWidget {
           children: [
             Positioned.fill(
               child: Container(
-                color: const Color(0xFFF7F9FC),
+                color: AppColors.surfaceVariant,
                 child: _carImage(context, car.primaryImage),
               ),
             ),
@@ -476,12 +476,12 @@ Widget _carImage(BuildContext context, String url) {
 
 Widget _placeholder(BuildContext context) {
   return Container(
-    color: const Color(0xFFF7F9FC),
+    color: AppColors.surfaceVariant,
     alignment: Alignment.center,
     child: const Icon(
       Icons.directions_car_filled_outlined,
       size: 36,
-      color: Color(0xFFB7C0CC),
+      color: AppColors.textHint,
     ),
   );
 }

@@ -135,7 +135,7 @@ class _Row extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFEEF1F6)),
+        border: Border.all(color: AppColors.outline.withValues(alpha: 0.85)),
       ),
       child: Row(
         children: [

@@ -30,7 +30,7 @@ class MenuLinkTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFFEEF1F6)),
+            border: Border.all(color: AppColors.outline.withValues(alpha: 0.85)),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(

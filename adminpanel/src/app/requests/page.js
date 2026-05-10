@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { AdminShell } from '@/components/AdminShell';
 import './page.css';
 
@@ -27,6 +28,7 @@ export default function RequestsPage() {
     const [requestType, setRequestType] = useState('all');
     const [showroomRequests, setShowroomRequests] = useState([]);
     const [vehicleRequests, setVehicleRequests] = useState([]);
+    const [driverRequests, setDriverRequests] = useState([]);
     const [statistics, setStatistics] = useState({});
     const [fetchError, setFetchError] = useState(null);
     const [rejectReason, setRejectReason] = useState('');
@@ -74,6 +76,7 @@ export default function RequestsPage() {
 
             setShowroomRequests(Array.isArray(payload.showroomRequests) ? payload.showroomRequests : []);
             setVehicleRequests(Array.isArray(payload.vehicleRequests) ? payload.vehicleRequests : []);
+            setDriverRequests(Array.isArray(payload.driverRequests) ? payload.driverRequests : []);
             setStatistics(payload.statistics && typeof payload.statistics === 'object' ? payload.statistics : {});
         } catch (error) {
             console.error('Error fetching requests:', error);
@@ -133,6 +136,52 @@ export default function RequestsPage() {
         }
     };
 
+    const handleApproveDriver = async (requestId) => {
+        try {
+            setApprovalInProgress(true);
+            const token = sessionStorage.getItem('authToken') || sessionStorage.getItem('token');
+
+            const response = await fetch(`${baseURL}/admin/drivers/${requestId}/approve`, {
+                method: 'PATCH',
+                headers: { Authorization: `Bearer ${token}` },
+            });
+
+            if (!response.ok) throw new Error('Failed to approve driver');
+
+            await fetchRequests();
+        } catch (error) {
+            console.error('Error approving driver:', error);
+        } finally {
+            setApprovalInProgress(false);
+        }
+    };
+
+    const handleRejectDriver = async (requestId) => {
+        try {
+            setApprovalInProgress(true);
+            const token = sessionStorage.getItem('authToken') || sessionStorage.getItem('token');
+
+            const response = await fetch(`${baseURL}/admin/drivers/${requestId}/reject`, {
+                method: 'PATCH',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ rejectionReason: rejectReason }),
+            });
+
+            if (!response.ok) throw new Error('Failed to reject driver');
+
+            await fetchRequests();
+            setShowRejectModal(false);
+            setRejectReason('');
+        } catch (error) {
+            console.error('Error rejecting driver:', error);
+        } finally {
+            setApprovalInProgress(false);
+        }
+    };
+
     const openRejectModal = (requestId, kind = 'vehicle') => {
         setRejectRequestId(requestId);
         setRejectKind(kind);
@@ -180,7 +229,7 @@ export default function RequestsPage() {
             setRejectReason('');
         } catch (error) {
             console.error('Error rejecting showroom:', error);
-            window.alert(error.message || 'Failed to reject showroom');
+            toast.error(error.message || 'Failed to reject showroom');
         } finally {
             setApprovalInProgress(false);
         }
@@ -190,6 +239,8 @@ export default function RequestsPage() {
         if (!rejectRequestId) return;
         if (rejectKind === 'showroom') {
             handleRejectShowroom(rejectRequestId);
+        } else if (rejectKind === 'driver') {
+            handleRejectDriver(rejectRequestId);
         } else {
             handleRejectVehicle(rejectRequestId);
         }
@@ -212,13 +263,13 @@ export default function RequestsPage() {
             });
             const json = await response.json().catch(() => ({}));
             if (!response.ok) {
-                window.alert(json.message || json.error || 'Delete failed');
+                toast.error(json.message || json.error || 'Delete failed');
                 return;
             }
             await fetchRequests();
         } catch (error) {
             console.error('Delete vehicle listing:', error);
-            window.alert(error.message || 'Delete failed');
+            toast.error(error.message || 'Delete failed');
         } finally {
             setDeletingKey(null);
         }
@@ -241,13 +292,13 @@ export default function RequestsPage() {
             });
             const json = await response.json().catch(() => ({}));
             if (!response.ok) {
-                window.alert(json.message || json.error || 'Delete failed');
+                toast.error(json.message || json.error || 'Delete failed');
                 return;
             }
             await fetchRequests();
         } catch (error) {
             console.error('Delete showroom:', error);
-            window.alert(error.message || 'Delete failed');
+            toast.error(error.message || 'Delete failed');
         } finally {
             setDeletingKey(null);
         }
@@ -278,7 +329,7 @@ export default function RequestsPage() {
                     <h1>Pending Requests</h1>
                 </div>
 
-                <div className="stats-grid stats-grid-three">
+                <div className="stats-grid">
                     <div className="stat-card">
                         <div className="stat-value" style={{ color: '#7c3aed' }}>{statistics.totalShowroom ?? showroomRequests.length}</div>
                         <div className="stat-label">Showroom verifications</div>
@@ -286,6 +337,10 @@ export default function RequestsPage() {
                     <div className="stat-card">
                         <div className="stat-value" style={{ color: '#2196f3' }}>{statistics.totalVehicle || 0}</div>
                         <div className="stat-label">Vehicle listings</div>
+                    </div>
+                    <div className="stat-card">
+                        <div className="stat-value" style={{ color: '#0d9488' }}>{statistics.totalDriver ?? driverRequests.length}</div>
+                        <div className="stat-label">Drivers</div>
                     </div>
                     <div className="stat-card">
                         <div className="stat-value" style={{ color: '#f44336' }}>{statistics.total || 0}</div>
@@ -315,16 +370,25 @@ export default function RequestsPage() {
                     >
                         Vehicle Listings
                     </button>
+                    <button
+                        type="button"
+                        className={`filter-btn ${requestType === 'driver' ? 'active' : ''}`}
+                        onClick={() => setRequestType('driver')}
+                    >
+                        Drivers
+                    </button>
                 </div>
 
                 <div className="requests-container">
                     {(() => {
                         const noS = showroomRequests.length === 0;
                         const noV = vehicleRequests.length === 0;
+                        const noD = driverRequests.length === 0;
                         const showEmpty =
-                            (requestType === 'all' && noS && noV) ||
+                            (requestType === 'all' && noS && noV && noD) ||
                             (requestType === 'showroom' && noS) ||
-                            (requestType === 'vehicle' && noV);
+                            (requestType === 'vehicle' && noV) ||
+                            (requestType === 'driver' && noD);
                         return showEmpty;
                     })() ? (
                         <div className="no-requests">
@@ -384,6 +448,65 @@ export default function RequestsPage() {
                                                 </div>
                                             </div>
                                         ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {(requestType === 'all' || requestType === 'driver') && driverRequests.length > 0 && (
+                                <div className="requests-section">
+                                    <h2>Driver approvals ({driverRequests.length})</h2>
+                                    <div className="requests-grid">
+                                        {driverRequests.map((d) => {
+                                            const thumb = d.photo && typeof d.photo.url === 'string' ? d.photo.url.trim() : '';
+                                            const prov = d.serviceProviderId;
+                                            const ownerLine = prov
+                                                ? [prov.ownerName?.firstName, prov.ownerName?.lastName].filter(Boolean).join(' ').trim() ||
+                                                  prov.companyName ||
+                                                  prov.email
+                                                : '—';
+                                            return (
+                                                <div key={String(d._id)} className="request-card">
+                                                    <div className="card-header">
+                                                        <h3>{[d.firstName, d.lastName].filter(Boolean).join(' ').trim() || 'Driver'}</h3>
+                                                        <span className="category-badge">{d.status || '—'}</span>
+                                                    </div>
+                                                    {thumb ? (
+                                                        <div className="vehicle-photo-strip" role="group" aria-label="Driver photo">
+                                                            <div className="vehicle-photo-thumb-wrap">
+                                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                                <img src={thumb} alt="" className="vehicle-photo-thumb" loading="lazy" />
+                                                            </div>
+                                                        </div>
+                                                    ) : (
+                                                        <p className="vehicle-photo-empty">No photo on file</p>
+                                                    )}
+                                                    <div className="card-body">
+                                                        <p><strong>Phone:</strong> {d.phone || '—'}</p>
+                                                        <p><strong>Email:</strong> {d.email || '—'}</p>
+                                                        <p><strong>License:</strong> {d.licenseNumber || '—'}</p>
+                                                        <p><strong>Showroom:</strong> {ownerLine}</p>
+                                                    </div>
+                                                    <div className="card-actions">
+                                                        <button
+                                                            type="button"
+                                                            className="btn-approve"
+                                                            onClick={() => handleApproveDriver(d._id)}
+                                                            disabled={approvalInProgress}
+                                                        >
+                                                            Approve
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="btn-reject"
+                                                            onClick={() => openRejectModal(d._id, 'driver')}
+                                                            disabled={approvalInProgress}
+                                                        >
+                                                            Reject
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             )}
@@ -475,7 +598,13 @@ export default function RequestsPage() {
                 {showRejectModal && (
                     <div className="modal-overlay" onClick={() => setShowRejectModal(false)}>
                         <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-                            <h2>{rejectKind === 'showroom' ? 'Reject showroom' : 'Reject vehicle listing'}</h2>
+                            <h2>
+                                {rejectKind === 'showroom'
+                                    ? 'Reject showroom'
+                                    : rejectKind === 'driver'
+                                      ? 'Reject driver'
+                                      : 'Reject vehicle listing'}
+                            </h2>
                             <p>Reason (required):</p>
                             <textarea
                                 value={rejectReason}

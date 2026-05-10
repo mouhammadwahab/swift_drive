@@ -9,15 +9,18 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "next": "^16.2.4",
     "react": "^19.0.0-rc",
     "react-dom": "^19.0.0-rc",
-    "next": "^16.2.4"
+    "react-hot-toast": "^2.4.1",
+    "recharts": "^3.8.1",
+    "socket.io-client": "^4.8.3"
   },
   "devDependencies": {
-    "eslint": "^9.0.0",
-    "eslint-config-next": "^16.2.4",
     "@types/node": "^20.14.0",
     "@types/react": "^18.3.1",
-    "@types/react-dom": "^18.3.0"
+    "@types/react-dom": "^18.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^16.2.4"
   }
 }

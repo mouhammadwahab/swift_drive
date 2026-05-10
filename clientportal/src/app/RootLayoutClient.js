@@ -35,12 +35,41 @@ export function RootLayoutContent({ children }) {
         {children}
         <Toaster
           position="top-right"
+          containerClassName="sd-toaster-container"
           toastOptions={{
             duration: 4000,
+            className: 'sd-toast sd-toast-default',
             style: {
-              background: '#fff',
-              color: '#000',
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+              background: 'var(--sd-surface-elevated)',
+              color: 'var(--sd-text)',
+            },
+            success: {
+              className: 'sd-toast sd-toast-success',
+              iconTheme: {
+                primary: 'var(--sd-success)',
+                secondary: '#ffffff',
+              },
+            },
+            error: {
+              className: 'sd-toast sd-toast-error',
+              iconTheme: {
+                primary: 'var(--sd-danger)',
+                secondary: '#ffffff',
+              },
+            },
+            warning: {
+              className: 'sd-toast sd-toast-warning',
+              iconTheme: {
+                primary: 'var(--sd-warning)',
+                secondary: '#ffffff',
+              },
+            },
+            loading: {
+              className: 'sd-toast sd-toast-loading',
+              iconTheme: {
+                primary: 'var(--sd-primary)',
+                secondary: '#ffffff',
+              },
             },
           }}
         />

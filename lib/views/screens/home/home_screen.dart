@@ -201,7 +201,7 @@ class _HomeHeaderState extends State<_HomeHeader> {
             hint: 'Search cars, brands, cities',
             readOnly: true,
             onTap: () => Get.toNamed(AppRoutes.search),
-            onFilterTap: () => Get.toNamed(AppRoutes.search),
+            showFilter: false,
           ),
         ],
       ),
@@ -270,7 +270,7 @@ class _CategoryChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             border: Border.all(
-              color: selected ? AppColors.primary : const Color(0xFFE5E7EB),
+              color: selected ? AppColors.primary : AppColors.outline,
             ),
             borderRadius: BorderRadius.circular(20),
           ),
@@ -366,7 +366,7 @@ class _ShowroomCard extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white,
-              border: Border.all(color: const Color(0xFFEEF1F6)),
+              border: Border.all(color: AppColors.outline.withValues(alpha: 0.85)),
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(

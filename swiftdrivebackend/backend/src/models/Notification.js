@@ -22,6 +22,7 @@ const notificationSchema = new mongoose.Schema({
             'new_booking',
             'payment_received', 'payment_failed', 'refund_processed',
             'vehicle_approved', 'vehicle_rejected',
+            'driver_approved', 'driver_rejected',
             'damage_detected', 'damage_report_ready',
             'review_received', 'response_received',
             'pickup_reminder', 'return_reminder', 'overdue_rental',
@@ -43,7 +44,7 @@ const notificationSchema = new mongoose.Schema({
     },
     // Related entities (embedded for quick access)
     relatedEntity: {
-        entityType: { type: String, enum: ['booking', 'vehicle', 'payment', 'damage_report', 'review', 'message'] },
+        entityType: { type: String, enum: ['booking', 'vehicle', 'payment', 'damage_report', 'review', 'message', 'driver'] },
         entityId: { type: mongoose.Schema.Types.ObjectId }
     },
     // Delivery channels

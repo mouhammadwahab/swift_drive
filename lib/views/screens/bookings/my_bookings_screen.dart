@@ -427,6 +427,17 @@ class _MyBookingsScreenState extends State<MyBookingsScreen>
                             Get.toNamed(AppRoutes.eReceipt, arguments: b),
                         _Kind.cancelled => null,
                       },
+                      onRateDriver: kind == _Kind.completed && b.canRateDriver
+                          ? () async {
+                              final result = await Get.toNamed(
+                                AppRoutes.rateDriver,
+                                arguments: b,
+                              );
+                              if (result == true) {
+                                await _ctrl.refresh();
+                              }
+                            }
+                          : null,
                     );
                   },
                 ),
@@ -480,12 +491,17 @@ class _BookingTile extends StatelessWidget {
   final VoidCallback onPrimary;
   final VoidCallback? onSecondary;
 
+  /// Optional CTA shown on completed chauffeur bookings that have not been
+  /// reviewed yet. Tapping launches `AppRoutes.rateDriver`.
+  final VoidCallback? onRateDriver;
+
   const _BookingTile({
     required this.booking,
     required this.kind,
     required this.onTap,
     required this.onPrimary,
     required this.onSecondary,
+    this.onRateDriver,
   });
 
   Color _statusColor() => switch (booking.status) {
@@ -689,6 +705,13 @@ class _BookingTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onRateDriver != null) ...[
+                const SizedBox(height: 12),
+                _RateDriverBanner(
+                  driverName: booking.assignedDriver?.displayName,
+                  onTap: onRateDriver!,
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -709,6 +732,66 @@ class _BookingTile extends StatelessWidget {
                   ),
                 ],
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RateDriverBanner extends StatelessWidget {
+  final String? driverName;
+  final VoidCallback onTap;
+  const _RateDriverBanner({required this.driverName, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.primary.withValues(alpha: 0.06),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
+                child: const Icon(Icons.star_rounded, color: Colors.white, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Rate your driver',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    if (driverName != null && driverName!.isNotEmpty)
+                      Text(
+                        'How was your trip with $driverName?',
+                        style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.primary),
             ],
           ),
         ),

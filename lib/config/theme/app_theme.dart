@@ -210,15 +210,21 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? AppColors.surfaceVariantDark : AppColors.textPrimary,
+        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: Colors.white,
+          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
           fontWeight: FontWeight.w500,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: (isDark ? AppColors.outlineDark : AppColors.outline)
+                .withValues(alpha: 0.65),
+          ),
+        ),
         elevation: 6,
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        actionTextColor: AppColors.secondary,
+        actionTextColor: AppColors.primary,
       ),
       tabBarTheme: TabBarThemeData(
         labelColor: AppColors.primary,

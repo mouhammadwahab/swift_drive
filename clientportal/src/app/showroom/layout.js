@@ -14,7 +14,7 @@ export default function ShowroomLayout({ children }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-dvh min-h-screen bg-[var(--sd-bg)]">
       <ShowroomNavbar />
       {children}
     </div>

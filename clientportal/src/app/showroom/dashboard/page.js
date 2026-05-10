@@ -13,6 +13,9 @@ import toast from 'react-hot-toast';
 import { formatMoney } from '@/lib/formatCurrency';
 import { providerFetch } from '@/lib/providerApiFetch';
 import { spSession } from '@/lib/spSession';
+import { SalesAnalyticsChart } from '@/components/showroom/SalesAnalyticsChart';
+
+const SALES_POLL_INTERVAL_MS = 20_000;
 
 export default function ShowroomDashboardPage() {
   const router = useRouter();
@@ -21,16 +24,32 @@ export default function ShowroomDashboardPage() {
   const [bookingAgg, setBookingAgg] = useState(null);
   const [spProfile, setSpProfile] = useState(null);
   const [salesAgg, setSalesAgg] = useState(null);
+  const [groupBy, setGroupBy] = useState('month');
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
+
+  const fetchSales = useCallback(async (group) => {
+    if (!spSession.hasSession()) return null;
+    const g = group || 'month';
+    const res = await providerFetch(
+      `/service-providers/analytics/sales?groupBy=${encodeURIComponent(g)}`
+    );
+    if (res.unauthorized) return null;
+    if (res.success && res.data) {
+      setSalesAgg(res.data);
+      setLastUpdatedAt(Date.now());
+    }
+    return res;
+  }, []);
 
   const load = useCallback(async () => {
     if (!spSession.hasSession()) return;
     setLoading(true);
     try {
-      const [profileRes, bookRes, meRes, salesRes] = await Promise.all([
+      const [profileRes, bookRes, meRes] = await Promise.all([
         providerFetch('/service-providers/stats'),
         providerFetch('/service-providers/bookings/statistics'),
         providerFetch('/service-providers/profile'),
-        providerFetch('/service-providers/analytics/sales?groupBy=month'),
+        fetchSales(groupBy),
       ]);
       if (profileRes.unauthorized) return;
       if (!profileRes.success) {
@@ -45,15 +64,12 @@ export default function ShowroomDashboardPage() {
         setSpProfile(meRes.data);
         spSession.updateUser(meRes.data);
       }
-      if (salesRes.success && salesRes.data?.summary) {
-        setSalesAgg(salesRes.data);
-      }
     } catch (e) {
       toast.error('Failed to load dashboard');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchSales, groupBy]);
 
   useEffect(() => {
     if (!spSession.hasSession()) {
@@ -62,6 +78,29 @@ export default function ShowroomDashboardPage() {
     }
     load();
   }, [router, load]);
+
+  useEffect(() => {
+    if (!spSession.hasSession()) return undefined;
+    if (typeof document === 'undefined') return undefined;
+
+    const refresh = () => fetchSales(groupBy);
+    refresh();
+
+    const tick = () => {
+      if (!document.hidden) refresh();
+    };
+    const intervalId = setInterval(tick, SALES_POLL_INTERVAL_MS);
+
+    const onVisibility = () => {
+      if (!document.hidden) refresh();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [groupBy, fetchSales]);
 
   if (!spSession.hasSession()) return null;
 
@@ -172,6 +211,18 @@ export default function ShowroomDashboardPage() {
               ))}
             </section>
 
+            <div className="mb-10">
+              <SalesAnalyticsChart
+                series={salesAgg?.series}
+                summary={salesAgg?.summary}
+                range={salesAgg?.range}
+                groupBy={groupBy}
+                onGroupByChange={setGroupBy}
+                loading={loading}
+                lastUpdatedAt={lastUpdatedAt}
+              />
+            </div>
+
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 className="text-lg font-semibold text-slate-900 mb-4">Fleet & earnings snapshot</h2>
@@ -188,26 +239,6 @@ export default function ShowroomDashboardPage() {
                     <dt className="text-slate-600">Total earnings</dt>
                     <dd className="font-medium">{formatMoney(finance?.totalEarnings || 0)}</dd>
                   </div>
-                  {salesAgg?.summary ? (
-                    <>
-                      <div className="flex justify-between gap-4 pt-2 border-t border-slate-100">
-                        <dt className="text-slate-600">Stripe-settled rental (range)</dt>
-                        <dd className="font-medium text-emerald-800">
-                          {formatMoney(salesAgg.summary.rentalRevenue || 0)}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-4">
-                        <dt className="text-slate-600">Gross collected (payments)</dt>
-                        <dd className="font-medium">
-                          {formatMoney(salesAgg.summary.grossCollected || 0)}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-4 text-xs text-slate-500">
-                        <dt>Completed payments in range</dt>
-                        <dd>{salesAgg.summary.paymentsCount ?? 0}</dd>
-                      </div>
-                    </>
-                  ) : null}
                   <div className="flex justify-between gap-4">
                     <dt className="text-slate-600">Pending payouts</dt>
                     <dd className="font-medium">{formatMoney(finance?.pendingPayouts || 0)}</dd>

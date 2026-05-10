@@ -32,6 +32,11 @@ const {
     deleteAdminVehicle,
     getAdminPendingRequests
 } = require('../../controllers/admin/adminVehicles.controller');
+const {
+    getAdminDrivers,
+    approveAdminDriver,
+    rejectAdminDriver
+} = require('../../controllers/admin/adminDrivers.controller');
 const { getAdminDashboardOverview } = require('../../controllers/admin/adminDashboard.controller');
 const {
     getAdminChatTranscript
@@ -48,6 +53,9 @@ router.get('/vehicles', getAdminVehicles);
 router.patch('/vehicles/:id/approve', approveAdminVehicle);
 router.patch('/vehicles/:id/reject', rejectAdminVehicle);
 router.delete('/vehicles/:id', deleteAdminVehicle);
+router.get('/drivers', getAdminDrivers);
+router.patch('/drivers/:id/approve', approveAdminDriver);
+router.patch('/drivers/:id/reject', rejectAdminDriver);
 
 // Statistics
 router.get('/service-providers/statistics/verification', getVerificationStatistics);

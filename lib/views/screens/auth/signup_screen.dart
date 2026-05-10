@@ -297,7 +297,7 @@ class _CountryTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFFF4F6FA),
+          color: AppColors.surfaceVariant,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -349,7 +349,7 @@ class _PhoneField extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F6FA),
+        color: AppColors.surfaceVariant,
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -394,7 +394,7 @@ class _PhoneField extends StatelessWidget {
             height: 22,
             width: 1,
             margin: const EdgeInsets.symmetric(horizontal: 8),
-            color: const Color(0xFFE5E7EB),
+            color: AppColors.outline,
           ),
           Expanded(
             child: TextFormField(
@@ -403,12 +403,12 @@ class _PhoneField extends StatelessWidget {
               textInputAction: TextInputAction.next,
               style:
                   const TextStyle(fontSize: 14, color: AppColors.textPrimary),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Phone number',
                 border: InputBorder.none,
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(vertical: 16),
-                hintStyle: TextStyle(color: Color(0xFF9CA3AF)),
+                contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                hintStyle: TextStyle(color: AppColors.textHint),
               ),
               validator: (v) {
                 if (v == null || v.trim().isEmpty) {

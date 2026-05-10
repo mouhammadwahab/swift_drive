@@ -10,7 +10,9 @@ import '../../../core/widgets/app_snackbar.dart';
 import '../../../controllers/auth_controller.dart';
 import '../../../controllers/booking_controller.dart';
 import '../../../models/car_model.dart';
+import '../../../models/driver_model.dart';
 import '../../../repositories/booking_repository.dart';
+import '../../../repositories/driver_repository.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/cards/car_card.dart';
 import '../../widgets/headers/blue_header.dart';
@@ -31,6 +33,13 @@ class _BookRideScreenState extends State<BookRideScreen> {
   late TextEditingController _pickup;
   late TextEditingController _returnLoc;
   String _rentalType = 'self';
+
+  /// Drivers fetched for the selected showroom/date range.
+  List<DriverModel> _drivers = const [];
+  DriverModel? _selectedDriver;
+  bool _loadingDrivers = false;
+  String? _driversError;
+  int _driversFetchToken = 0;
 
   @override
   void initState() {
@@ -56,8 +65,19 @@ class _BookRideScreenState extends State<BookRideScreen> {
   }
 
   num get _baseAmount => widget.car.pricing.daily * _days;
-  /// Chauffeur add-on in PKR per day (aligned with local market).
-  num get _driverFee => _rentalType == 'chauffeur' ? 7000 * _days : 0;
+
+  /// Default chauffeur add-on in PKR per day used when the picked driver has
+  /// no `dailyRate` override set.
+  static const num _kDefaultDriverDailyFee = 7000;
+
+  num get _driverDailyFee {
+    if (_rentalType != 'chauffeur') return 0;
+    final picked = _selectedDriver?.dailyRate;
+    if (picked != null && picked > 0) return picked;
+    return _kDefaultDriverDailyFee;
+  }
+
+  num get _driverFee => _rentalType == 'chauffeur' ? _driverDailyFee * _days : 0;
   num get _taxes => (_baseAmount + _driverFee) * 0.08;
   num get _total => _baseAmount + _driverFee + _taxes;
 
@@ -77,7 +97,71 @@ class _BookRideScreenState extends State<BookRideScreen> {
         child: child!,
       ),
     );
-    if (result != null) setState(() => _range = result);
+    if (result != null) {
+      setState(() => _range = result);
+      if (_rentalType == 'chauffeur') {
+        await _loadDrivers();
+      }
+    }
+  }
+
+  /// Switch rental type and (lazily) reload the driver list when entering chauffeur mode.
+  void _setRentalType(String type) {
+    if (_rentalType == type) return;
+    setState(() {
+      _rentalType = type;
+      if (type != 'chauffeur') {
+        _selectedDriver = null;
+      }
+    });
+    if (type == 'chauffeur') {
+      _loadDrivers();
+    }
+  }
+
+  Future<void> _loadDrivers() async {
+    final ownerId = widget.car.ownerId;
+    if (ownerId == null || ownerId.isEmpty) {
+      setState(() {
+        _drivers = const [];
+        _driversError = 'No driver pool is configured for this car.';
+        _loadingDrivers = false;
+      });
+      return;
+    }
+    final token = ++_driversFetchToken;
+    setState(() {
+      _loadingDrivers = true;
+      _driversError = null;
+    });
+    try {
+      final repo = Get.find<DriverRepository>();
+      final drivers = await repo.listForShowroom(
+        ownerId,
+        start: _range?.start,
+        end: _range?.end,
+      );
+      if (!mounted || token != _driversFetchToken) return;
+      DriverModel? selected = _selectedDriver;
+      if (selected != null) {
+        final still = drivers.where((d) => d.id == selected!.id);
+        selected = still.isEmpty ? null : still.first;
+        if (selected != null && selected.available == false) selected = null;
+      }
+      setState(() {
+        _drivers = drivers;
+        _selectedDriver = selected;
+        _loadingDrivers = false;
+      });
+    } catch (e) {
+      if (!mounted || token != _driversFetchToken) return;
+      setState(() {
+        _drivers = const [];
+        _selectedDriver = null;
+        _loadingDrivers = false;
+        _driversError = 'Could not load drivers right now. Pull to retry.';
+      });
+    }
   }
 
   Future<void> _pickTime() async {
@@ -96,6 +180,10 @@ class _BookRideScreenState extends State<BookRideScreen> {
     final user = Get.find<AuthController>().firebaseUser.value;
     if (user == null) {
       AppSnackBar.error('Please log in to continue.');
+      return;
+    }
+    if (_rentalType == 'chauffeur' && _selectedDriver == null) {
+      AppSnackBar.warning('Pick a driver to continue.');
       return;
     }
     if (_rentalType == 'self') {
@@ -134,6 +222,7 @@ class _BookRideScreenState extends State<BookRideScreen> {
         taxes: _taxes,
         totalAmount: _total,
         rentalType: _rentalType,
+        driverId: _rentalType == 'chauffeur' ? _selectedDriver?.id : null,
       ));
       Get.offNamed(AppRoutes.bookingDone, arguments: result.booking);
     } on AppException catch (e) {
@@ -168,7 +257,7 @@ class _BookRideScreenState extends State<BookRideScreen> {
                   subtitle: 'Drive the car yourself',
                   icon: Icons.person_outline,
                   selected: _rentalType == 'self',
-                  onTap: () => setState(() => _rentalType = 'self'),
+                  onTap: () => _setRentalType('self'),
                 ),
                 const SizedBox(height: 10),
                 Opacity(
@@ -176,15 +265,27 @@ class _BookRideScreenState extends State<BookRideScreen> {
                   child: RentTypeTile(
                     title: 'With Driver',
                     subtitle: car.acceptsDriver
-                        ? 'Add a chauffeur (+${AppFormat.moneyCompact(7000)}/day)'
+                        ? 'Add a chauffeur (from ${AppFormat.moneyCompact(_kDefaultDriverDailyFee)}/day)'
                         : 'Not available for this car',
                     icon: Icons.support_agent_outlined,
                     selected: _rentalType == 'chauffeur',
                     onTap: car.acceptsDriver
-                        ? () => setState(() => _rentalType = 'chauffeur')
+                        ? () => _setRentalType('chauffeur')
                         : null,
                   ),
                 ),
+                if (_rentalType == 'chauffeur') ...[
+                  const SizedBox(height: 16),
+                  _DriverPickerSection(
+                    drivers: _drivers,
+                    selected: _selectedDriver,
+                    loading: _loadingDrivers,
+                    errorMessage: _driversError,
+                    onRetry: _loadDrivers,
+                    onSelect: (driver) =>
+                        setState(() => _selectedDriver = driver),
+                  ),
+                ],
                 const SizedBox(height: 22),
                 const _SectionLabel('Rental period'),
                 const SizedBox(height: 10),
@@ -235,6 +336,8 @@ class _BookRideScreenState extends State<BookRideScreen> {
                   days: _days,
                   baseAmount: _baseAmount,
                   driverFee: _driverFee,
+                  driverDailyFee: _rentalType == 'chauffeur' ? _driverDailyFee : 0,
+                  driverLabel: _selectedDriver?.displayName,
                   taxes: _taxes,
                   deposit: car.pricing.deposit,
                   total: _total,
@@ -435,6 +538,8 @@ class _PriceBreakdown extends StatelessWidget {
   final int days;
   final num baseAmount;
   final num driverFee;
+  final num driverDailyFee;
+  final String? driverLabel;
   final num taxes;
   final num deposit;
   final num total;
@@ -444,6 +549,8 @@ class _PriceBreakdown extends StatelessWidget {
     required this.days,
     required this.baseAmount,
     required this.driverFee,
+    this.driverDailyFee = 0,
+    this.driverLabel,
     required this.taxes,
     required this.deposit,
     required this.total,
@@ -466,7 +573,12 @@ class _PriceBreakdown extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           if (driverFee > 0) ...[
-            _row('Chauffeur fee', AppFormat.money(driverFee)),
+            _row(
+              driverLabel != null && driverLabel!.isNotEmpty
+                  ? 'Driver: ${driverLabel!}${driverDailyFee > 0 ? ' (${AppFormat.moneyCompact(driverDailyFee)}/day)' : ''}'
+                  : 'Chauffeur fee',
+              AppFormat.money(driverFee),
+            ),
             const SizedBox(height: 8),
           ],
           _row('Taxes & fees', AppFormat.money(taxes)),
@@ -503,8 +615,10 @@ class _PriceBreakdown extends StatelessWidget {
     final color = muted ? AppColors.textMuted : AppColors.textPrimary;
     return Row(
       children: [
-        Text(label, style: TextStyle(fontSize: 13, color: color)),
-        const Spacer(),
+        Expanded(
+          child: Text(label, style: TextStyle(fontSize: 13, color: color)),
+        ),
+        const SizedBox(width: 8),
         Text(
           value,
           style: TextStyle(
@@ -514,6 +628,336 @@ class _PriceBreakdown extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Driver picker shown for chauffeur rentals. Displays a list of available
+/// drivers from the showroom with photo, name, rating, language tags, and
+/// optional daily rate. Selection is required to confirm the booking.
+class _DriverPickerSection extends StatelessWidget {
+  final List<DriverModel> drivers;
+  final DriverModel? selected;
+  final bool loading;
+  final String? errorMessage;
+  final VoidCallback onRetry;
+  final ValueChanged<DriverModel> onSelect;
+
+  const _DriverPickerSection({
+    required this.drivers,
+    required this.selected,
+    required this.loading,
+    required this.errorMessage,
+    required this.onRetry,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.support_agent, size: 18, color: AppColors.primary),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Choose your driver',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (!loading)
+                Text(
+                  drivers.isEmpty ? '0 available' : '${drivers.where((d) => d.available != false).length} available',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Driver shown on the app are managed by the showroom.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 12),
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Center(
+                child: SizedBox(
+                  height: 22,
+                  width: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+              ),
+            )
+          else if (errorMessage != null)
+            _StateMessage(
+              icon: Icons.error_outline,
+              text: errorMessage!,
+              actionLabel: 'Retry',
+              onAction: onRetry,
+            )
+          else if (drivers.isEmpty)
+            _StateMessage(
+              icon: Icons.person_search_outlined,
+              text: 'This showroom has no drivers available for these dates.',
+              actionLabel: 'Refresh',
+              onAction: onRetry,
+            )
+          else
+            Column(
+              children: [
+                for (final d in drivers) _DriverTile(
+                  driver: d,
+                  selected: selected?.id == d.id,
+                  onTap: d.available == false ? null : () => onSelect(d),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StateMessage extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const _StateMessage({
+    required this.icon,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: AppColors.textMuted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+            ),
+          ),
+          if (actionLabel != null && onAction != null)
+            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+        ],
+      ),
+    );
+  }
+}
+
+class _DriverTile extends StatelessWidget {
+  final DriverModel driver;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _DriverTile({
+    required this.driver,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final unavailable = driver.available == false;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: selected ? AppColors.primary.withValues(alpha: 0.06) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? AppColors.primary : AppColors.outline,
+                width: selected ? 1.6 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                _DriverAvatar(url: driver.photoUrl, name: driver.displayName),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              driver.displayName,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (driver.ratingCount > 0) ...[
+                            const Icon(Icons.star, size: 14, color: AppColors.star),
+                            const SizedBox(width: 2),
+                            Text(
+                              driver.ratingAverage.toStringAsFixed(1),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              '(${driver.ratingCount})',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ] else
+                            const Text(
+                              'New',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textMuted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (driver.experienceYears != null && driver.experienceYears! > 0)
+                            _Chip(text: '${driver.experienceYears} yr'),
+                          for (final lang in driver.languages.take(3))
+                            _Chip(text: lang),
+                          if (driver.dailyRate != null && driver.dailyRate! > 0)
+                            _Chip(text: '${AppFormat.moneyCompact(driver.dailyRate!)}/day'),
+                          if (unavailable)
+                            const _Chip(text: 'Booked', emphasized: true),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: selected ? AppColors.primary : AppColors.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DriverAvatar extends StatelessWidget {
+  final String? url;
+  final String name;
+  const _DriverAvatar({required this.url, required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasUrl = url != null && url!.isNotEmpty;
+    final initials = name.trim().isEmpty
+        ? '?'
+        : name.trim().split(RegExp(r'\s+')).take(2).map((s) => s[0].toUpperCase()).join();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: 50,
+        height: 50,
+        color: AppColors.primaryTint,
+        alignment: Alignment.center,
+        child: hasUrl
+            ? Image.network(
+                url!,
+                width: 50,
+                height: 50,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Text(
+                  initials,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+              )
+            : Text(
+                initials,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String text;
+  final bool emphasized;
+  const _Chip({required this.text, this.emphasized = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: emphasized
+            ? AppColors.primary.withValues(alpha: 0.08)
+            : AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: emphasized ? AppColors.primary : AppColors.textPrimary,
+        ),
+      ),
     );
   }
 }

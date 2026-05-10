@@ -12,5 +12,7 @@ module.exports = {
     ServiceProvider: require('./ServiceProvider'),
     Conversation: require('./Conversation'),
     Message: require('./Message'),
-    ProviderReview: require('./ProviderReview')
+    ProviderReview: require('./ProviderReview'),
+    Driver: require('./Driver'),
+    DriverReview: require('./DriverReview')
 };

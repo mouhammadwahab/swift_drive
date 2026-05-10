@@ -88,7 +88,7 @@ class _NavTile extends StatelessWidget {
               child: Icon(
                 item.icon,
                 size: 20,
-                color: selected ? Colors.white : const Color(0xFFB7C0CC),
+                color: selected ? Colors.white : AppColors.textHint,
               ),
             ),
             const SizedBox(height: 2),
@@ -99,7 +99,7 @@ class _NavTile extends StatelessWidget {
                 fontWeight: FontWeight.w500,
                 color: selected
                     ? AppColors.primary
-                    : const Color(0xFF9AA3AF),
+                    : AppColors.textHint,
               ),
             ),
           ],
