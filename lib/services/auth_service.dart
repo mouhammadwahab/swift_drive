@@ -21,8 +21,16 @@ class AuthService {
   /// [AppException.code] when email/password sign-in succeeded but email is not verified.
   static const String emailNotVerifiedCode = 'email-not-verified';
 
+  /// Web OAuth client (client_type 3 in `google-services.json`). Required on
+  /// Android so [GoogleSignInAuthentication.idToken] is issued for Firebase.
+  static const String _googleWebClientId =
+      '320932095470-0socrbsgs2q738m7j82g8vn8lfnaep6b.apps.googleusercontent.com';
+
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: const ['email', 'profile'],
+    serverClientId: _googleWebClientId,
+  );
 
   User? get currentUser => _auth.currentUser;
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -94,8 +102,10 @@ class AuthService {
       throw _mapFirebaseError(e);
     } catch (e) {
       throw AppException(
-        'Google sign-in failed. Make sure Google Sign-In is enabled in Firebase '
-        'and the SHA-1 is added.',
+        'Google sign-in failed ($e). In Firebase Console: enable the Google '
+        'provider under Authentication → Sign-in method, add this build’s '
+        'SHA-1 under Project settings → Your apps → Android, then download '
+        'an updated google-services.json.',
         code: 'google',
         cause: e,
       );
