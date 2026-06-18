@@ -11,6 +11,18 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+try:  # optional: load .env so GEMINI_API_KEY etc. can live in a file
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except Exception:
+    pass
+
+from same_car_vision import (
+    SameCarError,
+    verify_same_car,
+    verify_same_car_from_strings,
+)
 from compare import compare_damages
 from decode_image import decode_image_bytes_to_bgr
 from detector import get_model_state
@@ -19,6 +31,11 @@ from same_car_verify import verify_same_vehicle_sets
 from vehicle_detector import get_vehicle_model_state
 
 APP_NAME = os.getenv("APP_NAME", "ai-fyp-damage-service")
+
+
+def _env_flag(name: str, default: bool) -> bool:
+    return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
+
 
 app = FastAPI(title=APP_NAME)
 
@@ -40,6 +57,12 @@ class CompareRequest(BaseModel):
 class VerifySameVehicleRequest(BaseModel):
     before_images: list[str] = Field(default_factory=list)
     after_images: list[str] = Field(default_factory=list)
+
+
+class VerifySameCarRequest(BaseModel):
+    # Each image is an https URL, data URI, or raw base64 string.
+    before_image: str
+    after_image: str
 
 
 def _reject_message(code: str | None) -> str:
@@ -79,7 +102,18 @@ def health() -> dict[str, Any]:
 
 
 @app.post("/analyze")
-async def analyze(image: UploadFile = File(...)) -> JSONResponse:
+async def analyze(
+    image: UploadFile = File(...),
+    reference_image: UploadFile | None = File(None),
+) -> JSONResponse:
+    """Run damage detection on ``image``.
+
+    If ``reference_image`` is supplied (e.g. the pickup photo), the service
+    first verifies — using the Gemini vision API — that both photos show the
+    same physical car. A confirmed different vehicle is rejected with 422
+    **before** YOLO runs. The identity result (when checked) is attached to the
+    response under ``identity``.
+    """
     state = get_model_state()
     if not state.loaded:
         state.load()
@@ -104,6 +138,39 @@ async def analyze(image: UploadFile = File(...)) -> JSONResponse:
             },
         )
 
+    # --- Same-car identity gate (runs BEFORE YOLO) --------------------------
+    identity: dict[str, Any] | None = None
+    if reference_image is not None and _env_flag("SAME_CAR_VERIFY_ENABLED", True):
+        ref_bytes = await reference_image.read()
+        if not ref_bytes:
+            raise HTTPException(status_code=400, detail="Empty reference_image upload")
+        try:
+            identity = verify_same_car(ref_bytes, content)
+        except SameCarError as exc:
+            # Verification could not run (missing key, network, parse error).
+            if _env_flag("SAME_CAR_FAIL_OPEN", True):
+                identity = {"verdict": "uncertain", "checked": False, "error": str(exc)}
+            else:
+                raise HTTPException(
+                    status_code=503,
+                    detail={"code": "identity_check_unavailable", "message": str(exc)},
+                ) from exc
+        else:
+            identity = {**identity, "checked": True}
+            reject_uncertain = _env_flag("SAME_CAR_REJECT_UNCERTAIN", False)
+            if identity["verdict"] == "different" or (
+                reject_uncertain and identity["verdict"] == "uncertain"
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "code": "different_vehicle",
+                        "message": identity.get("reason")
+                        or "The returned photo does not appear to be the same vehicle.",
+                        "identity": identity,
+                    },
+                )
+
     t0 = time.perf_counter()
     detections, annotated_bgr = state.predict(img_bgr)
     inference_ms = (time.perf_counter() - t0) * 1000.0
@@ -127,6 +194,7 @@ async def analyze(image: UploadFile = File(...)) -> JSONResponse:
     return JSONResponse(
         {
             "validation": out_validation,
+            "identity": identity,
             "detections": detections,
             "annotated_image": annotated_b64,
             "inference_ms": round(inference_ms, 2),
@@ -168,4 +236,20 @@ def verify_same_vehicle(req: VerifySameVehicleRequest) -> JSONResponse:
             },
         )
     result = verify_same_vehicle_sets(req.before_images, req.after_images)
+    return JSONResponse(result)
+
+
+@app.post("/verify-same-car")
+def verify_same_car_endpoint(req: VerifySameCarRequest) -> JSONResponse:
+    """Gemini-vision same-car check for a single before/after pair.
+
+    Each image may be an https URL, a data URI, or a raw base64 string.
+    """
+    try:
+        result = verify_same_car_from_strings(req.before_image, req.after_image)
+    except SameCarError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "identity_check_unavailable", "message": str(exc)},
+        ) from exc
     return JSONResponse(result)
